@@ -2,3 +2,4 @@ datasets/MedMCQA/train/*.arrow filter=lfs diff=lfs merge=lfs -text
 processed_datasets/MedQA/*.npy filter=lfs diff=lfs merge=lfs -text
 processed_datasets/MedQA/*.index filter=lfs diff=lfs merge=lfs -text
 processed_datasets/MedQA/*.jsonl filter=lfs diff=lfs merge=lfs -text
+*.json filter=lfs diff=lfs merge=lfs -text

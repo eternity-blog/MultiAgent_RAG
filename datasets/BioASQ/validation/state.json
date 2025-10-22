@@ -1,13 +1,3 @@
-{
-  "_data_files": [
-    {
-      "filename": "data-00000-of-00001.arrow"
-    }
-  ],
-  "_fingerprint": "1fc1dd5e8a3cc039",
-  "_format_columns": null,
-  "_format_kwargs": {},
-  "_format_type": null,
-  "_output_all_columns": false,
-  "_split": "validation"
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:82220fed2c8df4afeaea11958848a602cba40a5612e307eee764c48c526def82
+size 255
