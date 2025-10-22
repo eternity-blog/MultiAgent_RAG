@@ -129,47 +129,63 @@ class BaseMedicalAgent:
         self.agent_name = agent_name
         self.category = category
     
-    def _process_query(self, original_query: str, sub_query: str, system_prompt: str, 
-                      user_prompt_template: str, temperature: float = 0.3, 
-                      options: Dict[str, str] = None) -> AgentResponse:
-        """通用查询处理方法，专门处理选择题"""
+    def _process_dimension_analysis(self, original_query: str, sub_queries: List[str], 
+                                  system_prompt: str, user_prompt_template: str, 
+                                  temperature: float = 0.3, options: Dict[str, str] = None) -> AgentResponse:
+        """处理维度分析：基于所有子查询的检索文档对原始问题生成统一的思维链和尝试性回答"""
         start_time = time.time()
         
         try:
             # 输入验证
-            if not sub_query or len(sub_query.strip()) == 0:
+            if not sub_queries or len(sub_queries) == 0:
                 return AgentResponse(
                     success=False,
                     data={},
-                    error="空子查询输入",
+                    error="空子查询列表",
                     error_severity=ErrorSeverity.MEDIUM,
-                    metadata={"agent": self.agent_name, "sub_query": sub_query}
+                    metadata={"agent": self.agent_name, "sub_queries": sub_queries}
                 )
             
-            # 使用RAG检索器检索相关文档
-            try:
-                # 对于选择题，同时使用子查询和选项内容进行检索
-                enhanced_query = f"{sub_query} {' '.join(options.values())}"
-                retrieved_docs = retrieve(enhanced_query, top_k=MAX_RETRIEVAL)
-                logger.info(f"{self.agent_name} 检索到 {len(retrieved_docs)} 个相关文档")
-                
-            except Exception as e:
-                logger.error(f"{self.agent_name} 文档检索失败: {e}")
-                retrieved_docs = []
+            # 为每个子查询单独检索文档
+            all_retrieved_docs = []
+            sub_query_doc_info = []
             
-            # 构建包含检索文档的用户提示
-            context_text = self._build_context_text(retrieved_docs)
+            for sub_query in sub_queries:
+                try:
+                    # 为每个子查询检索相关文档
+                    combined_query = f"{original_query} {sub_query} {' '.join(options.values())}"
+                    retrieved_docs = retrieve(combined_query, top_k=MAX_RETRIEVAL)
+                    
+                    all_retrieved_docs.extend(retrieved_docs)
+                    sub_query_doc_info.append({
+                        "sub_query": sub_query,
+                        "doc_count": len(retrieved_docs),
+                        "docs": retrieved_docs
+                    })
+                    logger.info(f"{self.agent_name} 为子查询 '{sub_query[:50]}...' 检索到 {len(retrieved_docs)} 个文档")
+                    
+                except Exception as e:
+                    logger.error(f"{self.agent_name} 子查询 '{sub_query}' 文档检索失败: {e}")
+                    sub_query_doc_info.append({
+                        "sub_query": sub_query,
+                        "doc_count": 0,
+                        "docs": [],
+                        "error": str(e)
+                    })
             
-            # 构建用户提示，包含选项信息
+            # 构建统一的上下文文本
+            context_text = self._build_unified_context_text(sub_query_doc_info)
+            
+            # 构建用户提示
             prompt_data = {
                 "original_query": original_query,
-                "sub_query": sub_query,
+                "sub_queries": "\n".join([f"- {query}" for query in sub_queries]),
                 "retrieved_context": context_text,
                 "options": "\n".join([f"{key}. {value}" for key, value in options.items()])
             }
             
-            # 为选择题增强用户提示模板
-            user_prompt_template = self._enhance_prompt_for_choices(user_prompt_template)
+            # 为统一的思维链分析增强用户提示模板
+            user_prompt_template = self._enhance_prompt_for_unified_chain_of_thought(user_prompt_template)
             user_prompt = user_prompt_template.format(**prompt_data)
             
             response, api_metadata = self.client.chat_completion([
@@ -177,33 +193,41 @@ class BaseMedicalAgent:
                 {"role": "user", "content": user_prompt}
             ], temperature=temperature)
             
-            # 解析响应，提取选择题答案
-            parsed_response = self._parse_agent_response(response)
+            # 解析响应，提取统一的思维链和尝试性答案
+            parsed_response = self._parse_unified_chain_of_thought_response(response)
             
             # 计算置信度
-            confidence = self._calculate_confidence(parsed_response["analysis"], retrieved_docs)
+            confidence = self._calculate_confidence(parsed_response["chain_of_thought"], all_retrieved_docs)
             
             processing_time = time.time() - start_time
-            logger.info(f"{self.agent_name} 处理子查询完成，耗时 {processing_time:.2f}秒，置信度 {confidence:.2f}")
+            logger.info(f"{self.agent_name} 处理 {len(sub_queries)} 个子查询完成，耗时 {processing_time:.2f}秒，置信度 {confidence:.2f}")
             
+            # 构建结果数据
             response_data = {
                 "original_query": original_query,
-                "sub_query": sub_query,
-                "analysis": parsed_response["analysis"],
-                "category": self.category,
-                "confidence": confidence,
-                "selected_answer": parsed_response["selected_answer"],
+                "sub_queries": sub_queries,
+                "chain_of_thought": parsed_response["chain_of_thought"],
+                "tentative_answer": parsed_response["tentative_answer"],
                 "answer_confidence": parsed_response["answer_confidence"],
                 "answer_reasoning": parsed_response["answer_reasoning"],
-                "retrieved_docs": [
+                "category": self.category,
+                "confidence": confidence,
+                "retrieved_docs_count": len(all_retrieved_docs),
+                "sub_query_doc_info": [
                     {
-                        "id": doc["id"],
-                        "score": round(doc["score"], 4),
-                        "text": doc["text"],
-                        "snippet": doc["snippet"],
-                        "source": doc.get("source", "unknown")
+                        "sub_query": info["sub_query"],
+                        "doc_count": info["doc_count"],
+                        "docs": [
+                            {
+                                "id": doc["id"],
+                                "score": round(doc["score"], 4),
+                                "text": doc["text"][:200] + "..." if len(doc["text"]) > 200 else doc["text"],
+                                "source": doc.get("source", "unknown")
+                            }
+                            for doc in info["docs"][:2]  # 每个子查询最多保留2个文档的简要信息
+                        ]
                     }
-                    for doc in retrieved_docs
+                    for info in sub_query_doc_info
                 ]
             }
             
@@ -214,7 +238,8 @@ class BaseMedicalAgent:
                     "agent": self.agent_name,
                     "processing_time": processing_time,
                     "api_metadata": api_metadata,
-                    "retrieved_docs_count": len(retrieved_docs)
+                    "total_retrieved_docs": len(all_retrieved_docs),
+                    "sub_queries_count": len(sub_queries)
                 },
                 processing_time=processing_time
             )
@@ -226,93 +251,105 @@ class BaseMedicalAgent:
                 data={},
                 error=f"{self.agent_name} 处理失败: {str(e)}",
                 error_severity=ErrorSeverity.HIGH,
-                metadata={"agent": self.agent_name, "sub_query": sub_query},
+                metadata={"agent": self.agent_name, "sub_queries": sub_queries},
                 processing_time=time.time() - start_time
             )
     
-    def _enhance_prompt_for_choices(self, user_prompt_template: str) -> str:
-        """为选择题增强用户提示模板"""
-        choice_section = """
-
-[AVAILABLE OPTIONS]
-{options}
-
-[ADDITIONAL REQUIREMENTS FOR MULTIPLE-CHOICE QUESTIONS]
-Based on your specialized analysis, please also provide:
-
-1. RECOMMENDED ANSWER: Select the most appropriate option (e.g., "A", "B", "C", etc.)
-2. ANSWER CONFIDENCE: Your confidence in this specific answer (0.0-1.0)
-3. ANSWER REASONING: Brief explanation for your selection
-
-Please include this at the end of your analysis in the format:
-- Recommended Answer: [Option]
-- Answer Confidence: [0.0-1.0]
-- Answer Reasoning: [Brief explanation]
-"""
+    def _build_unified_context_text(self, sub_query_doc_info: List[Dict]) -> str:
+        """为所有子查询构建统一的上下文文本"""
+        if not any(sq["doc_count"] > 0 for sq in sub_query_doc_info):
+            return "No relevant medical literature was found for any sub-queries."
         
-        return user_prompt_template + choice_section
+        context_lines = ["Relevant Medical Knowledge from All Sub-queries:"]
+        
+        # 合并所有文档，按相关性排序
+        all_docs = []
+        for sq_info in sub_query_doc_info:
+            all_docs.extend(sq_info["docs"])
+        
+        # 按分数排序并去重（基于文档ID）
+        seen_docs = set()
+        unique_docs = []
+        for doc in sorted(all_docs, key=lambda x: x['score'], reverse=True):
+            if doc['id'] not in seen_docs:
+                seen_docs.add(doc['id'])
+                unique_docs.append(doc)
+        
+        # 使用前6个最相关的文档
+        for i, doc in enumerate(unique_docs[:6], 1):
+            text_preview = doc['text'][:350] + "..." if len(doc['text']) > 350 else doc['text']
+            context_lines.append(f"[Document {i}, Score: {doc['score']:.3f}] {text_preview}")
+        
+        return "\n\n".join(context_lines)
     
-    def _parse_agent_response(self, response: str) -> Dict[str, Any]:
-        """解析代理响应，提取选择题答案"""
+    def _enhance_prompt_for_unified_chain_of_thought(self, user_prompt_template: str) -> str:
+        """为统一的思维链分析增强用户提示模板"""
+        chain_of_thought_section = """
+
+[THINKING PROCESS REQUIREMENTS]
+Based on ALL the retrieved medical documents from ALL sub-queries, please provide a comprehensive analysis of the original multiple-choice question. Your thinking process should:
+
+1. SYNTHESIZE EVIDENCE: Integrate information from all relevant documents
+2. DIMENSIONAL ANALYSIS: Consider insights from all sub-queries in your specialized domain
+3. CRITICAL EVALUATION: Assess the quality and relevance of evidence
+4. OPTION ASSESSMENT: Systematically evaluate each available option
+5. REASONED CONCLUSION: Arrive at a well-supported tentative answer
+
+[TENTATIVE ANSWER REQUIREMENTS]
+After your comprehensive analysis, provide a single tentative answer for the original question:
+
+TENTATIVE ANSWER: [Option letter, e.g., A, B, C, or "Insufficient information"]
+ANSWER CONFIDENCE: [0.0-1.0]
+ANSWER REASONING: [Brief explanation linking your dimensional analysis to answer choice]
+
+[FINAL OUTPUT FORMAT]
+Please structure your response as:
+
+CHAIN OF THOUGHT:
+[Your comprehensive reasoning process here, synthesizing evidence from all sub-queries and documents...]
+
+TENTATIVE ANSWER: [Option]
+ANSWER CONFIDENCE: [0.0-1.0]
+ANSWER REASONING: [Your reasoning]
+"""
+
+        return user_prompt_template + chain_of_thought_section
+    
+    def _parse_unified_chain_of_thought_response(self, response: str) -> Dict[str, Any]:
+        """解析代理响应，提取统一的思维链和尝试性答案"""
         parsed = {
-            "analysis": response,
-            "selected_answer": None,
+            "chain_of_thought": response,
+            "tentative_answer": None,
             "answer_confidence": 0.5,
             "answer_reasoning": ""
         }
         
-        # 增强的答案提取模式
+        # 尝试提取思维链部分
+        chain_sections = re.findall(r'CHAIN OF THOUGHT:\s*(.+?)(?=TENTATIVE ANSWER:|ANSWER CONFIDENCE:|ANSWER REASONING:|$)', 
+                                   response, re.DOTALL | re.IGNORECASE)
+        if chain_sections:
+            parsed["chain_of_thought"] = chain_sections[0].strip()
+        
+        # 尝试提取尝试性答案
         answer_patterns = [
-            r'Recommended Answer:\s*([A-Z])',
-            r'RECOMMENDED ANSWER:\s*([A-Z])',
-            r'Final Answer:\s*([A-Z])', 
-            r'FINAL ANSWER:\s*([A-Z])',
-            r'正确答案:\s*([A-Z])',
-            r'选择\s*([A-Z])',
-            r'答案:\s*([A-Z])',
-            r'正确选项:\s*([A-Z])',
-            r'选项\s*([A-Z])\s*是.*正确的',
-            r'^[^A-Z]*([A-Z])[^A-Z]*$',  # 单独的大写字母
-            r'\b([A-Z])\b.*(?:正确|准确|合适|最佳)'
+            r'TENTATIVE ANSWER:\s*([A-Z]|Insufficient information)',
+            r'Tentative Answer:\s*([A-Z]|Insufficient information)',
+            r'Recommended Answer:\s*([A-Z]|Insufficient information)'
         ]
         
-        confidence_patterns = [
-            r'Answer Confidence:\s*([0-9.]+)',
-            r'Confidence:\s*([0-9.]+)',
-            r'置信度:\s*([0-9.]+)',
-            r'把握度:\s*([0-9.]+)'
-        ]
-        
-        reasoning_patterns = [
-            r'Answer Reasoning:\s*(.+)',
-            r'ANSWER REASONING:\s*(.+)',
-            r'Reasoning:\s*(.+)',
-            r'REASONING:\s*(.+)',
-            r'答案理由:\s*(.+)',
-            r'选择理由:\s*(.+)'
-        ]
-        
-        # 提取答案
         for pattern in answer_patterns:
-            matches = re.findall(pattern, response, re.IGNORECASE | re.MULTILINE)
-            if matches:
-                parsed["selected_answer"] = matches[0].upper()
-                logger.info(f"✅ 从响应中提取到答案: {parsed['selected_answer']}")
+            match = re.search(pattern, response, re.IGNORECASE)
+            if match:
+                parsed["tentative_answer"] = match.group(1).upper() if match.group(1) != "Insufficient information" else "Unknown"
                 break
         
-        # 如果没有匹配到，尝试从分析文本中查找最常提到的选项
-        if not parsed["selected_answer"]:
-            option_mentions = {}
-            for char in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ':
-                count = response.upper().count(char)
-                if count > 0:
-                    option_mentions[char] = count
-            
-            if option_mentions:
-                parsed["selected_answer"] = max(option_mentions.items(), key=lambda x: x[1])[0]
-                logger.info(f"🔄 根据提及频率选择答案: {parsed['selected_answer']}")
-        
         # 提取置信度
+        confidence_patterns = [
+            r'ANSWER CONFIDENCE:\s*([0-9.]+)',
+            r'Answer Confidence:\s*([0-9.]+)',
+            r'Confidence:\s*([0-9.]+)'
+        ]
+        
         for pattern in confidence_patterns:
             match = re.search(pattern, response, re.IGNORECASE)
             if match:
@@ -325,47 +362,46 @@ Please include this at the end of your analysis in the format:
                     continue
         
         # 提取理由
+        reasoning_patterns = [
+            r'ANSWER REASONING:\s*(.+)',
+            r'Answer Reasoning:\s*(.+)',
+            r'Reasoning:\s*(.+)'
+        ]
+        
         for pattern in reasoning_patterns:
-            match = re.search(pattern, response, re.IGNORECASE | re.DOTALL)
+            match = re.search(pattern, response, re.DOTALL | re.IGNORECASE)
             if match:
                 parsed["answer_reasoning"] = match.group(1).strip()
                 break
         
         return parsed
     
-    def _build_context_text(self, retrieved_docs: List[Dict[str, Any]]) -> str:
-        """构建检索文档的上下文文本"""
-        if not retrieved_docs:
-            return "No relevant medical literature was found for reference."
-        
-        context_lines = ["Relevant Medical Knowledge:"]
-        for i, doc in enumerate(retrieved_docs[:3], 1):  # 使用前3个文档避免token超限
-            text_preview = doc['text'][:500] + "..." if len(doc['text']) > 500 else doc['text']
-            context_lines.append(f"[Document {i}] {text_preview}")
-        
-        return "\n\n".join(context_lines)
-    
-    def _calculate_confidence(self, response: str, retrieved_docs: List[Dict[str, Any]]) -> float:
-        """基于响应内容和检索结果计算置信度"""
+    def _calculate_confidence(self, chain_of_thought: str, retrieved_docs: List[Dict[str, Any]]) -> float:
+        """基于思维链内容和检索结果计算置信度"""
         base_confidence = 0.7  # 基础置信度
         
-        # 1. 基于响应内容的置信度
+        # 1. 基于思维链质量的置信度
         confidence_indicators = {
             "clearly": 0.9, "definitely": 0.9, "certainly": 0.9, "confirmed": 0.9,
+            "logically": 0.8, "systematically": 0.8, "thoroughly": 0.8,
             "likely": 0.7, "probably": 0.7, "suggest": 0.6, "may": 0.5,
             "possibly": 0.4, "uncertain": 0.3, "unknown": 0.2
         }
         
-        # 检查响应长度和结构
-        if len(response) > 200:
+        # 检查思维链长度和结构
+        if len(chain_of_thought) > 300:
             base_confidence += 0.1
-        if "." in response and ":" in response:
+        
+        # 检查结构化思维过程
+        thought_steps = ["synthesize", "analyze", "evaluate", "integrate", "conclusion"]
+        thought_count = sum(1 for step in thought_steps if step.lower() in chain_of_thought.lower())
+        if thought_count >= 3:
             base_confidence += 0.1
         
         # 检查关键词
-        response_lower = response.lower()
+        chain_lower = chain_of_thought.lower()
         for keyword, score in confidence_indicators.items():
-            if keyword in response_lower:
+            if keyword in chain_lower:
                 base_confidence = max(base_confidence, score)
                 break
         
@@ -380,14 +416,14 @@ Please include this at the end of your analysis in the format:
                 base_confidence -= 0.1
             
             # 检索文档数量影响
-            if len(retrieved_docs) >= 4:
+            if len(retrieved_docs) >= 6:
                 base_confidence += 0.05
-            elif len(retrieved_docs) <= 1:
+            elif len(retrieved_docs) <= 2:
                 base_confidence -= 0.05
         
         return min(max(round(base_confidence, 2), 0.1), 1.0)  # 确保在0.1-1.0范围内
     
-    def process(self, original_query: str, sub_query: str, options: Dict[str, str]) -> AgentResponse:
+    def process(self, original_query: str, sub_queries: List[str], options: Dict[str, str]) -> AgentResponse:
         """处理查询（子类需要实现具体的提示词）"""
         raise NotImplementedError("子类必须实现 process 方法")
 
@@ -531,7 +567,7 @@ class DiseaseAgent(BaseMedicalAgent):
     def __init__(self, deepseek_client: DeepSeekClient):
         super().__init__(deepseek_client, "DiseaseAgent", "disease")
     
-    def process(self, original_query: str, sub_query: str, options: Dict[str, str]) -> AgentResponse:
+    def process(self, original_query: str, sub_queries: List[str], options: Dict[str, str]) -> AgentResponse:
         """处理疾病相关子查询"""
         
         # 系统提示词
@@ -546,43 +582,31 @@ class DiseaseAgent(BaseMedicalAgent):
 
 Your analysis should be evidence-based, considering current medical guidelines and research.
 
-Please base your analysis on the provided medical knowledge and provide specific recommendations."""
+Based on ALL retrieved medical documents from ALL disease-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a disease perspective."""
 
         # 用户提示词模板
         user_prompt_template = """
 [CONTEXT]
-Original Query: {original_query}
-Disease-specific Sub-query: {sub_query}
+Original Multiple-Choice Question: {original_query}
+Disease-specific Sub-queries:
+{sub_queries}
 
 [RETRIEVED MEDICAL KNOWLEDGE]
 {retrieved_context}
 
-[ANALYSIS FRAMEWORK]
-Please provide a comprehensive analysis following this structure:
+[ANALYSIS FOCUS - DISEASE PERSPECTIVE]
+Please analyze the original question from a disease perspective, considering:
+- Disease mechanisms and pathophysiology
+- Diagnostic criteria and classification
+- Risk factors and epidemiology
+- Disease progression and prognosis
+- Comorbidities and complications
 
-1. DISEASE IDENTIFICATION
-   - Primary disease entities to consider
-   - Differential diagnosis list
-   - Key distinguishing features
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive disease-focused assessment."""
 
-2. PATHOPHYSIOLOGICAL ANALYSIS
-   - Underlying mechanisms
-   - Risk factors and predispositions
-   - Disease progression patterns
-
-3. EVIDENCE-BASED ASSESSMENT
-   - Supporting clinical evidence
-   - Diagnostic confidence level
-   - Ruling out alternatives
-
-4. CLINICAL IMPLICATIONS
-   - Prognostic considerations
-   - Potential complications
-   - Monitoring requirements
-
-Provide your analysis in clear, structured format based on the medical knowledge provided."""
-
-        return self._process_query(original_query, sub_query, system_prompt, user_prompt_template, 0.2, options)
+        return self._process_dimension_analysis(
+            original_query, sub_queries, system_prompt, user_prompt_template, 0.2, options
+        )
 
 
 class SymptomAgent(BaseMedicalAgent):
@@ -591,7 +615,7 @@ class SymptomAgent(BaseMedicalAgent):
     def __init__(self, deepseek_client: DeepSeekClient):
         super().__init__(deepseek_client, "SymptomAgent", "symptom")
     
-    def process(self, original_query: str, sub_query: str, options: Dict[str, str]) -> AgentResponse:
+    def process(self, original_query: str, sub_queries: List[str], options: Dict[str, str]) -> AgentResponse:
         """处理症状相关子查询"""
         
         # 系统提示词
@@ -604,43 +628,31 @@ class SymptomAgent(BaseMedicalAgent):
 - Quality of life impact assessment
 - Palliative and supportive approaches
 
-Focus on detailed symptom analysis and clinical significance. Provide specific assessment recommendations based on medical evidence."""
+Based on ALL retrieved medical documents from ALL symptom-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a symptom perspective."""
 
         # 用户提示词模板
         user_prompt_template = """
 [CONTEXT]
-Original Query: {original_query}
-Symptom-specific Sub-query: {sub_query}
+Original Multiple-Choice Question: {original_query}
+Symptom-specific Sub-queries:
+{sub_queries}
 
 [RETRIEVED MEDICAL KNOWLEDGE]
 {retrieved_context}
 
-[ANALYSIS FRAMEWORK]
-Please provide detailed symptom analysis:
+[ANALYSIS FOCUS - SYMPTOM PERSPECTIVE]
+Please analyze the original question from a symptom perspective, considering:
+- Symptom characterization and patterns
+- Clinical significance and red flags
+- Symptom clusters and syndromes
+- Temporal relationships and progression
+- Impact on diagnosis and management
 
-1. SYMPTOM CHARACTERIZATION
-   - Quality, severity, timing, and duration
-   - Aggravating and relieving factors
-   - Associated symptoms and patterns
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive symptom-focused assessment."""
 
-2. CLINICAL SIGNIFICANCE
-   - Red flags and urgent considerations
-   - Common vs. uncommon presentations
-   - Symptom clusters and syndromes
-
-3. DIFFERENTIAL IMPLICATIONS
-   - Top differential diagnoses suggested
-   - Organ systems involved
-   - Acute vs. chronic considerations
-
-4. ASSESSMENT APPROACH
-   - Key history elements to obtain
-   - Physical examination findings
-   - Symptom monitoring strategies
-
-Provide specific, actionable insights based on the medical knowledge provided."""
-
-        return self._process_query(original_query, sub_query, system_prompt, user_prompt_template, 0.3, options)
+        return self._process_dimension_analysis(
+            original_query, sub_queries, system_prompt, user_prompt_template, 0.3, options
+        )
 
 
 class ExaminationAgent(BaseMedicalAgent):
@@ -649,7 +661,7 @@ class ExaminationAgent(BaseMedicalAgent):
     def __init__(self, deepseek_client: DeepSeekClient):
         super().__init__(deepseek_client, "ExaminationAgent", "examination")
     
-    def process(self, original_query: str, sub_query: str, options: Dict[str, str]) -> AgentResponse:
+    def process(self, original_query: str, sub_queries: List[str], options: Dict[str, str]) -> AgentResponse:
         """处理检查相关子查询"""
         
         # 系统提示词
@@ -662,43 +674,31 @@ class ExaminationAgent(BaseMedicalAgent):
 - Cost-effectiveness and guidelines
 - Result interpretation and limitations
 
-Provide evidence-based recommendations for diagnostic approaches based on current medical knowledge."""
+Based on ALL retrieved medical documents from ALL examination-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a diagnostic examination perspective."""
 
         # 用户提示词模板
         user_prompt_template = """
 [CONTEXT]
-Original Query: {original_query}
-Examination-specific Sub-query: {sub_query}
+Original Multiple-Choice Question: {original_query}
+Examination-specific Sub-queries:
+{sub_queries}
 
 [RETRIEVED MEDICAL KNOWLEDGE]
 {retrieved_context}
 
-[ANALYSIS FRAMEWORK]
-Please provide comprehensive diagnostic guidance:
+[ANALYSIS FOCUS - EXAMINATION PERSPECTIVE]
+Please analyze the original question from a diagnostic examination perspective, considering:
+- Appropriate diagnostic strategies and test sequences
+- Test characteristics (sensitivity, specificity, accuracy)
+- Interpretation of findings and clinical significance
+- Guidelines and evidence-based approaches
+- Limitations and pitfalls in diagnosis
 
-1. DIAGNOSTIC STRATEGY
-   - Recommended test sequence
-   - First-line vs. specialized tests
-   - Cost-benefit considerations
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive examination-focused assessment."""
 
-2. TEST CHARACTERISTICS
-   - Sensitivity, specificity, accuracy
-   - Positive/negative predictive values
-   - Limitations and pitfalls
-
-3. INTERPRETATION GUIDANCE
-   - Normal vs. abnormal ranges
-   - Clinical significance of findings
-   - Follow-up testing indications
-
-4. PRACTICAL CONSIDERATIONS
-   - Test availability and accessibility
-   - Patient preparation requirements
-   - Result timing and urgency
-
-Focus on clinically applicable recommendations based on the medical knowledge provided."""
-
-        return self._process_query(original_query, sub_query, system_prompt, user_prompt_template, 0.25, options)
+        return self._process_dimension_analysis(
+            original_query, sub_queries, system_prompt, user_prompt_template, 0.25, options
+        )
 
 
 class TreatmentAgent(BaseMedicalAgent):
@@ -707,7 +707,7 @@ class TreatmentAgent(BaseMedicalAgent):
     def __init__(self, deepseek_client: DeepSeekClient):
         super().__init__(deepseek_client, "TreatmentAgent", "treatment")
     
-    def process(self, original_query: str, sub_query: str, options: Dict[str, str]) -> AgentResponse:
+    def process(self, original_query: str, sub_queries: List[str], options: Dict[str, str]) -> AgentResponse:
         """处理治疗相关子查询"""
         
         # 系统提示词
@@ -721,43 +721,209 @@ class TreatmentAgent(BaseMedicalAgent):
 - Monitoring and follow-up strategies
 - Patient education and shared decision-making
 
-Base recommendations on current evidence and guidelines. Provide specific treatment suggestions based on medical knowledge."""
+Based on ALL retrieved medical documents from ALL treatment-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a treatment perspective."""
 
         # 用户提示词模板
         user_prompt_template = """
 [CONTEXT]
-Original Query: {original_query}
-Treatment-specific Sub-query: {sub_query}
+Original Multiple-Choice Question: {original_query}
+Treatment-specific Sub-queries:
+{sub_queries}
 
 [RETRIEVED MEDICAL KNOWLEDGE]
 {retrieved_context}
 
-[ANALYSIS FRAMEWORK]
-Please provide comprehensive treatment guidance:
+[ANALYSIS FOCUS - TREATMENT PERSPECTIVE]
+Please analyze the original question from a treatment perspective, considering:
+- Appropriate therapeutic options and guidelines
+- Risk-benefit analysis and efficacy
+- Side effect management and monitoring
+- Evidence-based treatment protocols
+- Patient-centered considerations
 
-1. THERAPEUTIC OPTIONS
-   - First-line and alternative treatments
-   - Mechanism of action and rationale
-   - Evidence strength and guidelines
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive treatment-focused assessment."""
 
-2. PRACTICAL IMPLEMENTATION
-   - Dosing, administration, duration
-   - Monitoring parameters and frequency
-   - Titration and adjustment strategies
+        return self._process_dimension_analysis(
+            original_query, sub_queries, system_prompt, user_prompt_template, 0.2, options
+        )
 
-3. RISK-BENEFIT ANALYSIS
-   - Efficacy and expected outcomes
-   - Common and serious side effects
-   - Contraindications and precautions
 
-4. PATIENT-CENTERED CONSIDERATIONS
-   - Shared decision-making factors
-   - Cost and accessibility issues
-   - Quality of life implications
+class GenerateFinalAnswersAgent:
+    """最终答案生成代理 - 综合所有维度的思维链生成最终答案"""
+    
+    def __init__(self, deepseek_client: DeepSeekClient):
+        self.client = deepseek_client
+        self.agent_name = "GenerateFinalAnswersAgent"
+    
+    def generate_final_answer(self, question: str, options: Dict[str, str], 
+                            dimension_results: Dict) -> AgentResponse:
+        """基于所有维度的思维链生成最终答案和最终推理链"""
+        start_time = time.time()
+        
+        try:
+            # 构建综合思维链摘要
+            chain_summary = self._build_comprehensive_chain_summary(dimension_results)
+            
+            system_prompt = """You are a senior medical expert tasked with synthesizing multiple specialized analyses to answer multiple-choice questions.
 
-Provide specific, actionable treatment recommendations based on the medical knowledge provided."""
+CRITICAL REQUIREMENTS:
+1. You MUST provide a clear final answer in the exact format: "FINAL ANSWER: [LETTER]" (e.g., "FINAL ANSWER: A")
+2. You MUST provide a confidence score in the exact format: "CONFIDENCE: [0.0-1.0]"
+3. You MUST provide comprehensive final reasoning in the exact format: "FINAL REASONING: [your detailed reasoning]"
+4. Your reasoning should synthesize insights from all specialized dimensions (disease, symptom, examination, treatment).
 
-        return self._process_query(original_query, sub_query, system_prompt, user_prompt_template, 0.2, options)
+Your role is to integrate all available evidence and reasoning chains to identify the single best answer and provide a comprehensive final reasoning chain."""
+
+            user_prompt = f"""
+[ORIGINAL MULTIPLE-CHOICE QUESTION]
+{question}
+
+[AVAILABLE OPTIONS]
+{chr(10).join([f"{key}. {value}" for key, value in options.items()])}
+
+[COMPREHENSIVE DIMENSIONAL ANALYSES]
+{chain_summary}
+
+[STRICT OUTPUT FORMAT REQUIREMENTS]
+You MUST provide your response in the following exact format:
+
+FINAL REASONING:
+[Your comprehensive final reasoning here... Synthesize insights from all dimensions. Explain why the correct answer is right and why others are wrong. Reference specific evidence from the specialized analyses.]
+
+FINAL ANSWER: [Single uppercase letter only, e.g., A, B, C, etc.]
+CONFIDENCE: [Number between 0.0 and 1.0]
+
+Do not include any other text after the confidence score. Be precise and follow the format exactly."""
+
+            response, api_metadata = self.client.chat_completion([
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ], temperature=0.1)
+            
+            # 解析最终答案和推理链
+            final_answer_data = self._parse_final_answer_with_reasoning(response)
+            
+            processing_time = time.time() - start_time
+            logger.info(f"最终答案生成完成，耗时 {processing_time:.2f}秒")
+            
+            return AgentResponse(
+                success=True,
+                data={
+                    "final_reasoning": final_answer_data["reasoning"],
+                    "final_answer": final_answer_data["answer"],
+                    "final_confidence": final_answer_data["confidence"],
+                    "raw_response": response
+                },
+                metadata={
+                    "agent": self.agent_name,
+                    "processing_time": processing_time,
+                    "api_metadata": api_metadata
+                },
+                processing_time=processing_time
+            )
+            
+        except Exception as e:
+            logger.error(f"最终答案生成失败: {str(e)}")
+            return AgentResponse(
+                success=False,
+                data={},
+                error=f"最终答案生成失败: {str(e)}",
+                error_severity=ErrorSeverity.HIGH,
+                metadata={"agent": self.agent_name},
+                processing_time=time.time() - start_time
+            )
+    
+    def _build_comprehensive_chain_summary(self, dimension_results: Dict) -> str:
+        """构建所有维度思维链的综合摘要"""
+        summary_parts = []
+        
+        for dimension, results in dimension_results.items():
+            if not results:
+                continue
+                
+            summary_parts.append(f"【{dimension.upper()} ANALYSIS】")
+            
+            # 使用第一个结果作为该维度的代表
+            result = results[0]
+            if result["result"]["success"]:
+                agent_data = result["result"]
+                
+                # 添加思维链摘要
+                chain_of_thought = agent_data.get("chain_of_thought", "")
+                chain_preview = chain_of_thought[:500] + "..." if len(chain_of_thought) > 500 else chain_of_thought
+                summary_parts.append(f"Chain of Thought: {chain_preview}")
+                
+                # 添加尝试性答案信息
+                tentative_answer = agent_data.get("tentative_answer", "Unknown")
+                answer_confidence = agent_data.get("answer_confidence", 0.5)
+                answer_reasoning = agent_data.get("answer_reasoning", "")[:150] + "..." if len(agent_data.get("answer_reasoning", "")) > 150 else agent_data.get("answer_reasoning", "")
+                
+                summary_parts.append(f"Tentative Answer: {tentative_answer} (Confidence: {answer_confidence:.2f})")
+                summary_parts.append(f"Answer Reasoning: {answer_reasoning}")
+                
+                # 添加检索文档统计
+                retrieved_docs_count = agent_data.get("retrieved_docs_count", 0)
+                sub_queries_count = len(agent_data.get("sub_queries", []))
+                summary_parts.append(f"Retrieved Documents: {retrieved_docs_count} from {sub_queries_count} sub-queries")
+                
+                summary_parts.append(f"Overall Confidence: {agent_data.get('confidence', 0.5):.2f}")
+            else:
+                summary_parts.append(f"Analysis Failed: {agent_data.get('error', 'Unknown error')}")
+            
+            summary_parts.append("")  # 空行分隔
+        
+        return "\n".join(summary_parts)
+    
+    def _parse_final_answer_with_reasoning(self, response: str) -> Dict[str, Any]:
+        """解析最终答案响应，包括最终推理链"""
+        parsed = {
+            "reasoning": response,
+            "answer": None,
+            "confidence": 0.5
+        }
+        
+        # 提取最终推理链
+        reasoning_patterns = [
+            r'FINAL REASONING:\s*(.+?)(?=FINAL ANSWER:|CONFIDENCE:|$)',
+            r'FINAL REASONING:\s*(.+)'
+        ]
+        
+        for pattern in reasoning_patterns:
+            match = re.search(pattern, response, re.DOTALL | re.IGNORECASE)
+            if match:
+                parsed["reasoning"] = match.group(1).strip()
+                break
+        
+        # 提取最终答案
+        answer_patterns = [
+            r'FINAL ANSWER:\s*([A-Z])',
+            r'FINAL ANSWER:\s*([A-Z])'
+        ]
+        
+        for pattern in answer_patterns:
+            match = re.search(pattern, response, re.IGNORECASE)
+            if match:
+                parsed["answer"] = match.group(1).upper()
+                break
+        
+        # 提取置信度
+        confidence_patterns = [
+            r'CONFIDENCE:\s*([0-9.]+)',
+            r'Confidence:\s*([0-9.]+)'
+        ]
+        
+        for pattern in confidence_patterns:
+            match = re.search(pattern, response, re.IGNORECASE)
+            if match:
+                try:
+                    confidence = float(match.group(1))
+                    if 0 <= confidence <= 1:
+                        parsed["confidence"] = confidence
+                    break
+                except ValueError:
+                    continue
+        
+        return parsed
 
 
 class MedicalQACoordinator:
@@ -772,6 +938,7 @@ class MedicalQACoordinator:
         self.symptom_agent = SymptomAgent(self.deepseek_client)
         self.examination_agent = ExaminationAgent(self.deepseek_client)
         self.treatment_agent = TreatmentAgent(self.deepseek_client)
+        self.final_answer_agent = GenerateFinalAnswersAgent(self.deepseek_client)
         
         self.agent_mapping = {
             "disease": self.disease_agent,
@@ -841,12 +1008,12 @@ class MedicalQACoordinator:
             split_data = split_result.data
             logger.info("✅ 查询分解完成")
             
-            # 第二步: 处理子查询
+            # 第二步: 处理子查询（每个维度基于所有子查询生成统一的思维链）
             logger.info("🔄 第二步: 处理子查询...")
             dimension_results = {}
             
             for dimension, sub_queries in split_data["sub_queries"].items():
-                logger.info(f"   正在处理 {dimension} 维度...")
+                logger.info(f"   正在处理 {dimension} 维度 ({len(sub_queries)} 个子查询)...")
                 dimension_results[dimension] = []
                 
                 agent = self.agent_mapping.get(dimension)
@@ -854,44 +1021,51 @@ class MedicalQACoordinator:
                     logger.warning(f"   ⚠️ 未找到 {dimension} 维度的代理")
                     continue
                     
-                for sub_query in sub_queries:
-                    # 传入原始查询、子查询和选项信息
-                    result = agent.process(question, sub_query, options)
-                    dimension_results[dimension].append({
-                        "sub_query": sub_query,
-                        "result": {
-                            "success": result.success,
-                            "analysis": result.data.get("analysis", "") if result.success else "",
-                            "confidence": result.data.get("confidence", 0) if result.success else 0,
-                            "selected_answer": result.data.get("selected_answer"),
-                            "answer_confidence": result.data.get("answer_confidence"),
-                            "answer_reasoning": result.data.get("answer_reasoning", ""),
-                            "error": result.error if not result.success else None,
-                            "retrieved_docs": result.data.get("retrieved_docs", []) if result.success else []
-                        }
-                    })
+                # 处理该维度的所有子查询，生成统一的思维链
+                result = agent.process(question, sub_queries, options)
+                dimension_results[dimension].append({
+                    "sub_queries": sub_queries,
+                    "result": {
+                        "success": result.success,
+                        "chain_of_thought": result.data.get("chain_of_thought", "") if result.success else "",
+                        "tentative_answer": result.data.get("tentative_answer") if result.success else None,
+                        "answer_confidence": result.data.get("answer_confidence", 0) if result.success else 0,
+                        "answer_reasoning": result.data.get("answer_reasoning", "") if result.success else "",
+                        "confidence": result.data.get("confidence", 0) if result.success else 0,
+                        "error": result.error if not result.success else None,
+                        "retrieved_docs_count": result.data.get("retrieved_docs_count", 0) if result.success else 0,
+                        "sub_query_doc_info": result.data.get("sub_query_doc_info", []) if result.success else []
+                    }
+                })
             
-            # 第三步: 生成综合答案
-            logger.info("🎯 第三步: 生成综合答案...")
-            final_answer = self._generate_comprehensive_answer(
-                question, 
-                options,
-                dimension_results
+            # 第三步: 生成最终答案和最终推理链
+            logger.info("🎯 第三步: 生成最终答案和推理链...")
+            final_answer_result = self.final_answer_agent.generate_final_answer(
+                question, options, dimension_results
             )
             
             # 计算总体统计
             summary = self._generate_summary(dimension_results)
             
+            # 构建最终结果
             result = {
                 "success": True,
                 "question_data": question_data,
                 "query_analysis": split_data,
                 "dimension_results": dimension_results,
-                "comprehensive_answer": final_answer,
+                "final_answer": final_answer_result.data if final_answer_result.success else {},
                 "summary": summary,
-                "answer_aggregation": self._aggregate_answers(dimension_results),
+                "answer_aggregation": self._aggregate_tentative_answers(dimension_results),
                 "processing_time": round(time.time() - start_time, 2)
             }
+            
+            # 如果最终答案生成成功，添加预测信息
+            if final_answer_result.success:
+                predicted_answer = final_answer_result.data.get("final_answer")
+                correct_answer = question_data.get("answer_idx", "")
+                result["predicted_answer"] = predicted_answer
+                result["correct_answer"] = correct_answer
+                result["is_correct"] = (predicted_answer == correct_answer)
             
             logger.info(f"✅ 问题处理完成，总耗时: {result['processing_time']}秒")
             
@@ -907,163 +1081,86 @@ class MedicalQACoordinator:
                 "processing_time": round(time.time() - start_time, 2)
             }
     
-    def _generate_comprehensive_answer(self, question: str, options: Dict[str, str], 
-                                     dimension_results: Dict) -> str:
-        """生成综合答案"""
-        
-        system_prompt = """You are a senior medical expert tasked with analyzing multiple-choice questions. 
-
-CRITICAL REQUIREMENTS:
-1. You MUST provide a clear final answer in the exact format: "FINAL ANSWER: [LETTER]" (e.g., "FINAL ANSWER: A")
-2. You MUST provide a confidence score in the exact format: "CONFIDENCE: [0.0-1.0]"
-3. Your reasoning should clearly explain why the selected answer is correct and why others are incorrect.
-
-Please synthesize information from all specialized analyses to identify the single best answer."""
-        
-        # 构建综合分析摘要
-        analysis_summary = "INTEGRATED ANALYSIS SUMMARY:\n\n"
-        
-        for dimension, results in dimension_results.items():
-            analysis_summary += f"【{dimension.upper()} ANALYSIS】\n"
-            for i, result in enumerate(results, 1):
-                sub_query = result["sub_query"]
-                agent_result = result["result"]
-                
-                if agent_result["success"]:
-                    confidence = agent_result.get("confidence", 0.5)
-                    analysis_summary += f"{i}. {sub_query} (Confidence: {confidence:.2f})\n"
-                    
-                    # 提取关键见解
-                    analysis_text = agent_result.get("analysis", "")
-                    summary = analysis_text[:200] + "..." if len(analysis_text) > 200 else analysis_text
-                    analysis_summary += f"   Key Insights: {summary}\n"
-                    
-                    # 显示选择的答案
-                    if agent_result.get("selected_answer"):
-                        answer_conf = agent_result.get("answer_confidence", 0)
-                        analysis_summary += f"   Selected Answer: {agent_result['selected_answer']} (Confidence: {answer_conf:.2f})\n"
-                    
-                    analysis_summary += "\n"
-                else:
-                    analysis_summary += f"{i}. {sub_query} - ANALYSIS FAILED: {agent_result.get('error', 'Unknown error')}\n\n"
-        
-        user_prompt = f"""
-[ORIGINAL MULTIPLE-CHOICE QUESTION]
-{question}
-
-[AVAILABLE OPTIONS]
-{chr(10).join([f"{key}. {value}" for key, value in options.items()])}
-
-[SPECIALIZED ANALYSES]
-{analysis_summary}
-
-[STRICT OUTPUT FORMAT REQUIREMENTS]
-You MUST provide your response in the following exact format:
-
-REASONING:
-[Your detailed reasoning here... Explain why the correct answer is right and why others are wrong. Reference evidence from the specialized analyses.]
-
-FINAL ANSWER: [Single uppercase letter only, e.g., A, B, C, etc.]
-CONFIDENCE: [Number between 0.0 and 1.0]
-
-Do not include any other text after the confidence score. Be precise and follow the format exactly."""
-
-        try:
-            response, _ = self.deepseek_client.chat_completion([
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ], temperature=0.1)
-            
-            logger.info(f"综合答案生成完成，响应长度: {len(response)}")
-            return response
-        except Exception as e:
-            logger.error(f"生成综合答案失败: {e}")
-            return f"无法生成综合答案: {str(e)}"
-    
     def _generate_summary(self, dimension_results: Dict) -> Dict[str, Any]:
         """生成处理摘要"""
-        total_subqueries = 0
-        successful_analyses = 0
+        total_dimensions = len(dimension_results)
+        successful_dimensions = 0
         confidence_scores = []
         total_retrieved_docs = 0
-        avg_retrieval_scores = []
+        total_sub_queries = 0
         
-        # 选择题特定的统计
-        answer_votes = {}
-        answer_confidences = {}
+        # 尝试性答案统计
+        tentative_answer_votes = {}
+        tentative_answer_confidences = {}
         
         for dimension, results in dimension_results.items():
-            for result in results:
-                total_subqueries += 1
-                if result["result"]["success"]:
-                    successful_analyses += 1
-                    confidence = result["result"].get("confidence", 0.5)
-                    confidence_scores.append(confidence)
+            if results and results[0]["result"]["success"]:
+                successful_dimensions += 1
+                result_data = results[0]["result"]
+                
+                confidence = result_data.get("confidence", 0.5)
+                confidence_scores.append(confidence)
+                
+                # 统计检索文档和子查询
+                total_retrieved_docs += result_data.get("retrieved_docs_count", 0)
+                total_sub_queries += len(result_data.get("sub_query_doc_info", []))
+                
+                # 统计尝试性答案
+                tentative_answer = result_data.get("tentative_answer")
+                if tentative_answer and tentative_answer != "Unknown":
+                    answer_conf = result_data.get("answer_confidence", 0.5)
                     
-                    # 统计检索文档
-                    retrieved_docs = result["result"].get("retrieved_docs", [])
-                    total_retrieved_docs += len(retrieved_docs)
+                    if tentative_answer not in tentative_answer_votes:
+                        tentative_answer_votes[tentative_answer] = 0
+                        tentative_answer_confidences[tentative_answer] = []
                     
-                    if retrieved_docs:
-                        avg_score = sum(doc['score'] for doc in retrieved_docs) / len(retrieved_docs)
-                        avg_retrieval_scores.append(avg_score)
-                    
-                    # 统计答案投票
-                    if result["result"].get("selected_answer"):
-                        answer = result["result"]["selected_answer"]
-                        answer_conf = result["result"].get("answer_confidence", 0.5)
-                        
-                        if answer not in answer_votes:
-                            answer_votes[answer] = 0
-                            answer_confidences[answer] = []
-                        
-                        answer_votes[answer] += 1
-                        answer_confidences[answer].append(answer_conf)
+                    tentative_answer_votes[tentative_answer] += 1
+                    tentative_answer_confidences[tentative_answer].append(answer_conf)
         
         avg_confidence = sum(confidence_scores) / len(confidence_scores) if confidence_scores else 0
-        avg_retrieval_score = sum(avg_retrieval_scores) / len(avg_retrieval_scores) if avg_retrieval_scores else 0
         
         summary = {
-            "total_subqueries": total_subqueries,
-            "successful_analyses": successful_analyses,
-            "success_rate": successful_analyses / total_subqueries if total_subqueries > 0 else 0,
-            "average_confidence": round(avg_confidence, 3),
+            "total_dimensions": total_dimensions,
+            "successful_dimensions": successful_dimensions,
+            "success_rate": successful_dimensions / total_dimensions if total_dimensions > 0 else 0,
+            "total_sub_queries": total_sub_queries,
             "total_retrieved_docs": total_retrieved_docs,
-            "average_retrieval_score": round(avg_retrieval_score, 3) if avg_retrieval_scores else 0,
+            "average_confidence": round(avg_confidence, 3),
             "dimensions_covered": list(dimension_results.keys())
         }
         
-        # 添加选择题统计
-        if answer_votes:
-            summary["answer_distribution"] = answer_votes
-            summary["average_answer_confidence"] = {
+        # 添加尝试性答案统计
+        if tentative_answer_votes:
+            summary["tentative_answer_distribution"] = tentative_answer_votes
+            summary["average_tentative_confidence"] = {
                 answer: round(sum(confs) / len(confs), 3)
-                for answer, confs in answer_confidences.items()
+                for answer, confs in tentative_answer_confidences.items()
             }
         
         return summary
     
-    def _aggregate_answers(self, dimension_results: Dict) -> Dict[str, Any]:
-        """聚合各维度的答案选择"""
+    def _aggregate_tentative_answers(self, dimension_results: Dict) -> Dict[str, Any]:
+        """聚合各维度的尝试性答案"""
         answer_votes = {}
         answer_reasoning = {}
         
         for dimension, results in dimension_results.items():
-            for result in results:
-                if result["result"]["success"] and result["result"].get("selected_answer"):
-                    answer = result["result"]["selected_answer"]
-                    confidence = result["result"].get("answer_confidence", 0.5)
+            if results and results[0]["result"]["success"]:
+                result_data = results[0]["result"]
+                tentative_answer = result_data.get("tentative_answer")
+                
+                if tentative_answer and tentative_answer != "Unknown":
+                    confidence = result_data.get("answer_confidence", 0.5)
                     
-                    if answer not in answer_votes:
-                        answer_votes[answer] = 0
-                        answer_reasoning[answer] = []
+                    if tentative_answer not in answer_votes:
+                        answer_votes[tentative_answer] = 0
+                        answer_reasoning[tentative_answer] = []
                     
-                    answer_votes[answer] += 1
-                    answer_reasoning[answer].append({
+                    answer_votes[tentative_answer] += 1
+                    answer_reasoning[tentative_answer].append({
                         "dimension": dimension,
-                        "sub_query": result["sub_query"],
                         "confidence": confidence,
-                        "reasoning_snippet": result["result"].get("analysis", "")[:100] + "..."
+                        "reasoning_snippet": result_data.get("answer_reasoning", "")[:100] + "..."
                     })
         
         # 计算投票权重
@@ -1073,13 +1170,13 @@ Do not include any other text after the confidence score. Be precise and follow 
             for answer, count in answer_votes.items()
         }
         
-        # 找到最受支持的答案
+        # 找到最受支持的尝试性答案
         most_supported = max(answer_votes.items(), key=lambda x: x[1])[0] if answer_votes else None
         
         return {
             "vote_distribution": answer_votes,
             "vote_percentages": vote_percentages,
-            "most_supported_answer": most_supported,
+            "most_supported_tentative_answer": most_supported,
             "detailed_reasoning": answer_reasoning
         }
 
@@ -1119,18 +1216,15 @@ class BatchTester:
                         result = self.coordinator.process_medical_question(question_data)
                         
                         # 检查预测是否正确
-                        if result.get('success', False):
+                        if result.get('success', False) and result.get('predicted_answer'):
                             successful_queries += 1
                             
-                            # 从综合答案中提取预测答案
-                            predicted_answer = self._extract_predicted_answer(result['comprehensive_answer'])
+                            predicted_answer = result['predicted_answer']
                             is_correct = (predicted_answer == correct_answer)
                             
                             if is_correct:
                                 correct_predictions += 1
                             
-                            result['predicted_answer'] = predicted_answer
-                            result['correct_answer'] = correct_answer
                             result['is_correct'] = is_correct
                         
                         results.append(result)
@@ -1174,24 +1268,6 @@ class BatchTester:
                 "error": str(e)
             }
     
-    def _extract_predicted_answer(self, comprehensive_answer: str) -> str:
-        """从综合答案中提取预测的答案"""
-        # 多种答案格式匹配
-        answer_patterns = [
-            r'FINAL ANSWER:\s*([A-Z])',
-            r'FINAL ANSWER:\s*([A-Z])',
-            r'正确答案:\s*([A-Z])',
-            r'答案:\s*([A-Z])'
-        ]
-        
-        for pattern in answer_patterns:
-            match = re.search(pattern, comprehensive_answer, re.IGNORECASE)
-            if match:
-                return match.group(1).upper()
-        
-        # 如果没有匹配到，返回空字符串
-        return ""
-    
     def print_detailed_report(self, summary: Dict):
         """打印详细的测试报告"""
         print("\n" + "="*80)
@@ -1214,28 +1290,38 @@ class BatchTester:
                     predicted = result.get('predicted_answer', 'N/A')
                     correct = result.get('correct_answer', 'N/A')
                     is_correct = "✅" if result.get('is_correct', False) else "❌"
-                    confidence = result.get('summary', {}).get('average_confidence', 0)
+                    final_confidence = result.get('final_answer', {}).get('final_confidence', 0)
+                    dimensions_count = len(result.get('dimension_results', {}))
                     docs_count = result.get('summary', {}).get('total_retrieved_docs', 0)
                     
-                    print(f"{i}. {status} {is_correct} 预测: {predicted} | 正确答案: {correct} | 置信度: {confidence:.2f} | 文档: {docs_count} | {query_preview}")
+                    print(f"{i}. {status} {is_correct} 预测: {predicted} | 正确答案: {correct} | 置信度: {final_confidence:.2f} | 维度: {dimensions_count} | 文档: {docs_count} | {query_preview}")
                 else:
                     print(f"{i}. {status} 处理失败: {result.get('error', '未知错误')} | {query_preview}")
             
-            # 显示答案分布统计
+            # 显示思维链统计
             if summary['successful_queries'] > 0:
-                print(f"\n🎯 答案分布分析:")
-                all_aggregations = [r.get('answer_aggregation', {}) for r in summary['results'] if r.get('success', False)]
-                if all_aggregations:
-                    most_supported_counts = {}
-                    for agg in all_aggregations:
-                        most_supported = agg.get('most_supported_answer')
-                        if most_supported:
-                            most_supported_counts[most_supported] = most_supported_counts.get(most_supported, 0) + 1
-                    
-                    print("   最受支持答案分布:")
-                    for answer, count in most_supported_counts.items():
-                        percentage = count / len(all_aggregations) * 100
-                        print(f"     {answer}: {count}次 ({percentage:.1f}%)")
+                print(f"\n🧠 思维链分析:")
+                successful_results = [r for r in summary['results'] if r.get('success', False)]
+                
+                # 显示各维度思维链长度
+                dimension_chain_lengths = {}
+                for result in successful_results:
+                    for dimension, results in result.get('dimension_results', {}).items():
+                        if results and results[0]["result"]["success"]:
+                            chain = results[0]["result"].get("chain_of_thought", "")
+                            if dimension not in dimension_chain_lengths:
+                                dimension_chain_lengths[dimension] = []
+                            dimension_chain_lengths[dimension].append(len(chain))
+                
+                for dimension, lengths in dimension_chain_lengths.items():
+                    avg_length = sum(lengths) / len(lengths)
+                    print(f"   {dimension}: 平均思维链长度 {avg_length:.0f} 字符")
+                
+                # 显示最终推理链长度
+                final_reasoning_lengths = [len(r.get('final_answer', {}).get('final_reasoning', '')) for r in successful_results if r.get('final_answer', {}).get('final_reasoning')]
+                if final_reasoning_lengths:
+                    avg_final_length = sum(final_reasoning_lengths) / len(final_reasoning_lengths)
+                    print(f"   最终推理链: 平均长度 {avg_final_length:.0f} 字符")
 
 
 def main():
