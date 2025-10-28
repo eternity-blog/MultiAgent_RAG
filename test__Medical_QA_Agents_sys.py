@@ -137,7 +137,7 @@ E. Refuse to dictate the operative report"""
     start = time.time()
 
     try:
-        result = coordinator.process_medical_query(test_question)
+        result = coordinator.process_medical_question(test_question)
         elapsed = time.time() - start
         print(f"\n✅ Process completed in {elapsed:.2f}s")
 

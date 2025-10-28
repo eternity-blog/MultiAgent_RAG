@@ -67,12 +67,6 @@ class DeepSeekClient:
         """验证API密钥格式"""
         if not api_key or api_key == "your-deepseek-api-key-here":
             raise ValueError("API密钥未设置或仍为默认值，请设置DEEPSEEK_API_KEY环境变量")
-        
-        # DeepSeek API密钥通常以'sk-'开头
-        if not api_key.startswith('sk-'):
-            logger.warning(f"API密钥格式异常: {api_key[:8]}...，请确认密钥正确")
-        else:
-            logger.info(f"API密钥格式正确: {api_key[:8]}...")
     
     @backoff.on_exception(
         backoff.expo,
@@ -80,8 +74,7 @@ class DeepSeekClient:
         max_tries=3,
         max_time=30
     )
-    def chat_completion(self, messages: List[Dict], temperature: float = 0.3, 
-                       max_tokens: int = 2048) -> Tuple[str, Dict[str, Any]]:
+    def chat_completion(self, messages: List[Dict], temperature: float = 0.3, max_tokens: int = 2048) -> Tuple[str, Dict[str, Any]]:
         """使用OpenAI SDK的聊天补全接口，带有重试机制"""
         try:
             logger.info(f"发送请求到DeepSeek API，消息数量: {len(messages)}")
@@ -129,9 +122,7 @@ class BaseMedicalAgent:
         self.agent_name = agent_name
         self.category = category
     
-    def _process_dimension_analysis(self, original_query: str, sub_queries: List[str], 
-                                  system_prompt: str, user_prompt_template: str, 
-                                  temperature: float = 0.3, options: Dict[str, str] = None) -> AgentResponse:
+    def _process_dimension_analysis(self, original_query: str, sub_queries: List[str], system_prompt: str, user_prompt_template: str, temperature: float = 0.3, options: Dict[str, str] = None) -> AgentResponse:
         """处理维度分析：基于所有子查询的检索文档对原始问题生成统一的思维链和尝试性回答"""
         start_time = time.time()
         
@@ -152,9 +143,7 @@ class BaseMedicalAgent:
             
             for sub_query in sub_queries:
                 try:
-                    # 为每个子查询检索相关文档
-                    combined_query = f"{original_query} {sub_query} {' '.join(options.values())}"
-                    retrieved_docs = retrieve(combined_query, top_k=MAX_RETRIEVAL)
+                    retrieved_docs = retrieve(sub_query, top_k=MAX_RETRIEVAL)
                     
                     all_retrieved_docs.extend(retrieved_docs)
                     sub_query_doc_info.append({
@@ -457,6 +446,7 @@ class QuerySplitAgent:
 2. SYMPTOM: Related to clinical manifestations, symptoms, signs, presentation
 3. EXAMINATION: Related to diagnostic methods, lab tests, imaging studies, procedures  
 4. TREATMENT: Related to therapeutic approaches, medications, surgeries, management
+5. ETHICS: Related to medical ethics principles, patient rights, doctor-patient communication, privacy protection, end-of-life care, informed consent
 
 Generate 2-3 specific sub-queries for each dimension to ensure comprehensive coverage of the original query."""
 
@@ -476,13 +466,15 @@ Provide output in strict JSON format only:
         "disease": ["sub-query 1", "sub-query 2", "sub-query 3"],
         "symptom": ["sub-query 1", "sub-query 2"],
         "examination": ["sub-query 1", "sub-query 2", "sub-query 3"],
-        "treatment": ["sub-query 1", "sub-query 2"]
+        "treatment": ["sub-query 1", "sub-query 2"],
+        "ethics": ["sub-query 1", "sub-query 2"]
     }},
     "confidence_scores": {{
         "disease": 0.0,  // Please provide an appropriate confidence score based on disease relevance
         "symptom": 0.0,  // Please provide an appropriate confidence score based on symptom relevance
         "examination": 0.0,  // Please provide an appropriate confidence score based on examination relevance
-        "treatment": 0.0  // Please provide an appropriate confidence score based on treatment relevance
+        "treatment": 0.0,  // Please provide an appropriate confidence score based on treatment relevance
+        "ethics": 0.0  // Please provide an appropriate confidence score based on ethics relevance
     }}
 }}
 
@@ -748,6 +740,56 @@ Your analysis should synthesize evidence from ALL retrieved documents to form a 
         )
 
 
+class EthicsAgent(BaseMedicalAgent):
+    """医学伦理分析代理"""
+    
+    def __init__(self, deepseek_client: DeepSeekClient):
+        super().__init__(deepseek_client, "EthicsAgent", "ethics")
+    
+    def process(self, original_query: str, sub_queries: List[str], options: Dict[str, str]) -> AgentResponse:
+        """处理医学伦理相关子查询"""
+        
+        # 系统提示词
+        system_prompt = """You are a specialized Medical Ethics Expert with deep expertise in:
+
+- Medical ethics principles (autonomy, beneficence, non-maleficence, justice)
+- Patient rights and informed consent
+- Doctor-patient communication and relationship
+- Privacy protection and confidentiality
+- End-of-life care and decision-making
+- Ethical dilemmas in clinical practice
+- Cultural and religious considerations in healthcare
+- Resource allocation and distributive justice
+
+Based on ALL retrieved medical documents from ALL ethics-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a medical ethics perspective."""
+
+        # 用户提示词模板
+        user_prompt_template = """
+[CONTEXT]
+Original Multiple-Choice Question: {original_query}
+Ethics-specific Sub-queries:
+{sub_queries}
+
+[RETRIEVED MEDICAL KNOWLEDGE]
+{retrieved_context}
+
+[ANALYSIS FOCUS - ETHICS PERSPECTIVE]
+Please analyze the original question from a medical ethics perspective, considering:
+- Ethical principles and their application to the clinical scenario
+- Patient autonomy and informed consent considerations
+- Doctor-patient relationship and communication aspects
+- Privacy, confidentiality, and data protection issues
+- End-of-life care and decision-making ethics
+- Cultural, religious, and personal value considerations
+- Resource allocation and justice implications
+
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive ethics-focused assessment."""
+
+        return self._process_dimension_analysis(
+            original_query, sub_queries, system_prompt, user_prompt_template, 0.25, options
+        )
+
+
 class GenerateFinalAnswersAgent:
     """最终答案生成代理 - 综合所有维度的思维链生成最终答案"""
     
@@ -770,7 +812,7 @@ CRITICAL REQUIREMENTS:
 1. You MUST provide a clear final answer in the exact format: "FINAL ANSWER: [LETTER]" (e.g., "FINAL ANSWER: A")
 2. You MUST provide a confidence score in the exact format: "CONFIDENCE: [0.0-1.0]"
 3. You MUST provide comprehensive final reasoning in the exact format: "FINAL REASONING: [your detailed reasoning]"
-4. Your reasoning should synthesize insights from all specialized dimensions (disease, symptom, examination, treatment).
+4. Your reasoning should synthesize insights from all specialized dimensions (disease, symptom, examination, treatment, ethics).
 
 Your role is to integrate all available evidence and reasoning chains to identify the single best answer and provide a comprehensive final reasoning chain."""
 
@@ -938,13 +980,15 @@ class MedicalQACoordinator:
         self.symptom_agent = SymptomAgent(self.deepseek_client)
         self.examination_agent = ExaminationAgent(self.deepseek_client)
         self.treatment_agent = TreatmentAgent(self.deepseek_client)
+        self.ethics_agent = EthicsAgent(self.deepseek_client)
         self.final_answer_agent = GenerateFinalAnswersAgent(self.deepseek_client)
         
         self.agent_mapping = {
             "disease": self.disease_agent,
             "symptom": self.symptom_agent,
             "examination": self.examination_agent,
-            "treatment": self.treatment_agent
+            "treatment": self.treatment_agent,
+            "ethics": self.ethics_agent
         }
         
         # 检查RAG系统状态
