@@ -1,14 +1,14 @@
 {
-  "total_questions": 5,
-  "correct_answers": 3,
-  "accuracy": 0.6,
-  "accuracy_percentage": 60.0,
+  "total_questions": 10,
+  "correct_answers": 7,
+  "accuracy": 0.7,
+  "accuracy_percentage": 70.0,
   "results": [
     {
       "question": "A junior orthopaedic surgery resident is completing a carpal tunnel repair with the department chairman as the attending physician. During the case, the resident inadvertently cuts a flexor tendon. The tendon is repaired without complication. The attending tells the resident that the patient will do fine, and there is no need to report this minor complication that will not harm the patient, as he does not want to make the patient worry unnecessarily. He tells the resident to leave this complication out of the operative report. Which of the following is the correct next action for the resident to take?",
       "predicted_answer": "B",
       "confidence": "Medium",
-      "reasoning": "1. **Reasoning analysis**:\n\n- **A. Disclose the error to the patient but leave it out of the operative report**: This violates principles of medical documentation integrity. Operative reports must accurately reflect the procedure, including complications, for legal, ethical, and clinical reasons.  \n- **B. Disclose the error to the patient and put it in the operative report**: This aligns with ethical standards requiring transparency with patients and accurate documentation. It ensures continuity of care and respects patient autonomy.  \n- **C. Tell the attending that he cannot fail to disclose this mistake**: This addresses the immediate ethical conflict with the attending but does not ensure the error is documented or disclosed to the patient directly.  \n- **D. Report the physician to the ethics committee**: While the attending’s suggestion is unethical, escalating to an ethics committee may be premature before attempting to resolve the issue directly or through institutional channels.  \n- **E. Refuse to dictate the operative report**: This avoids complicity but does not resolve the duty to document accurately or inform the patient, potentially compromising care.\n\nThe core ethical and professional obligations include honesty with patients (disclosure of errors affecting care) and accurate operative documentation, as emphasized in medical standards (e.g., Joint Commission protocols in Document 1). The best action addresses both the patient’s right to know and the need for thorough documentation.\n\n2. **Most appropriate answer**: B  \n\n**Answer: B**",
+      "reasoning": "1. **Reasoning analysis**:\n\n- **A. Disclose the error to the patient but leave it out of the operative report**: This violates principles of medical documentation integrity. Operative reports must accurately reflect the procedure, including complications, to ensure continuity of care and legal/ethical transparency.  \n- **B. Disclose the error to the patient and put it in the operative report**: This aligns with ethical standards requiring transparency with patients and accurate documentation. It respects patient autonomy, supports informed consent for future care, and maintains an honest medical record.  \n- **C. Tell the attending that he cannot fail to disclose this mistake**: While ethically correct in advocating for disclosure, this alone does not ensure the error is documented or disclosed to the patient if the attending refuses.  \n- **D. Report the physician to the ethics committee**: This may be warranted if the attending persists in unethical behavior, but it is premature as the resident should first attempt to address the issue directly and ensure proper documentation/disclosure.  \n- **E. Refuse to dictate the operative report**: This could disrupt patient care and departmental processes without guaranteeing resolution; it does not directly address the need for disclosure or documentation.\n\n2. **Most appropriate answer**:  \nThe resident must prioritize patient welfare and ethical integrity by ensuring both disclosure to the patient (to maintain trust and support informed decision-making) and accurate operative reporting (for legal, clinical, and quality purposes). Option B fulfills these obligations comprehensively.\n\nAnswer: B",
       "correct_answer": "Tell the attending that he cannot fail to disclose this mistake",
       "correct_idx": "C",
       "is_correct": false,
@@ -20,7 +20,7 @@
         "E"
       ],
       "retrieved_docs_count": 6,
-      "processing_time": 46.65,
+      "processing_time": 12.08,
       "retrieved_docs": [
         {
           "id": 77041,
@@ -64,7 +64,7 @@
       "question": "A 67-year-old man with transitional cell carcinoma of the bladder comes to the physician because of a 2-day history of ringing sensation in his ear. He received this first course of neoadjuvant chemotherapy 1 week ago. Pure tone audiometry shows a sensorineural hearing loss of 45 dB. The expected beneficial effect of the drug that caused this patient's symptoms is most likely due to which of the following actions?",
       "predicted_answer": "E",
       "confidence": "Medium",
-      "reasoning": "1. **Reasoning analysis**:\n\n- **A. Inhibition of thymidine synthesis**: This mechanism is associated with drugs like 5-fluorouracil or methotrexate, which interfere with nucleotide synthesis. These are not typically used as primary agents for transitional cell carcinoma and are not strongly linked to ototoxicity.\n- **B. Inhibition of proteasome**: Proteasome inhibitors (e.g., bortezomib) are used in hematologic malignancies like multiple myeloma, not typically for bladder cancer, and are not known for causing significant ototoxicity.\n- **C. Hyperstabilization of microtubules**: Drugs like taxanes (e.g., paclitaxel) hyperstabilize microtubules and are used in various cancers, but they are more associated with peripheral neuropathy than ototoxicity. Taxanes are not standard first-line for bladder cancer.\n- **D. Generation of free radicals**: This mechanism is characteristic of platinum-based chemotherapeutics like cisplatin, which generate reactive oxygen species leading to ototoxicity by damaging cochlear hair cells (as mentioned in Document 3). Cisplatin is a common neoadjuvant agent for bladder cancer and causes sensorineural hearing loss and tinnitus.\n- **E. Cross-linking of DNA**: This is also a mechanism of cisplatin, which forms DNA cross-links, but the ototoxicity is more directly attributed to free radical-mediated damage to cochlear structures rather than the DNA cross-linking itself, which is more related to its antineoplastic effect in killing cancer cells.\n\nThe patient’s symptoms (tinnitus, sensorineural hearing loss shortly after chemotherapy) are classic for cisplatin ototoxicity. Cisplatin’s beneficial antineoplastic effect is due to DNA cross-linking (option E), but the question asks for the mechanism responsible for the *expected beneficial effect* of the drug that *caused* these symptoms. Since the symptoms are ototoxicity due to cisplatin, and cisplatin’s primary therapeutic action is DNA cross-linking, E is correct.\n\n2. **Selection of the most appropriate answer**:  \nThe drug likely causing ototoxicity here is cisplatin, used in bladder cancer regimens. Its main mechanism for therapeutic benefit is DNA cross-linking.\n\n**Answer: E**",
+      "reasoning": "1. **Reasoning analysis**  \n   - The patient has transitional cell carcinoma and developed tinnitus and sensorineural hearing loss shortly after neoadjuvant chemotherapy.  \n   - From Document 3, ototoxic drugs causing sensorineural hearing loss include cisplatin (a platinum-based chemotherapeutic agent).  \n   - Cisplatin causes ototoxicity primarily via generation of reactive oxygen species (free radicals) in the cochlea, damaging hair cells and resulting in hearing loss and tinnitus.  \n   - Cisplatin’s *antitumor effect* is due to DNA cross-linking, which inhibits DNA replication and transcription, leading to cancer cell death.  \n   - Option A (inhibition of thymidine synthesis) refers to antimetabolites like 5-fluorouracil, not cisplatin.  \n   - Option B (inhibition of proteasome) refers to bortezomib, used for multiple myeloma.  \n   - Option C (hyperstabilization of microtubules) refers to taxanes (e.g., paclitaxel).  \n   - Option D (generation of free radicals) describes the mechanism of ototoxicity, not the anticancer effect.  \n   - Option E (cross-linking of DNA) is the main mechanism of cisplatin’s therapeutic action.  \n\n2. **Selection**  \n   The question asks for the *expected beneficial effect* (i.e., anticancer mechanism) of the drug causing these ototoxic symptoms, which is cisplatin. Cisplatin’s therapeutic action is DNA cross-linking.  \n\n**Answer: E**",
       "correct_answer": "Cross-linking of DNA",
       "correct_idx": "E",
       "is_correct": true,
@@ -76,7 +76,7 @@
         "E"
       ],
       "retrieved_docs_count": 6,
-      "processing_time": 18.06,
+      "processing_time": 11.97,
       "retrieved_docs": [
         {
           "id": 45101,
@@ -119,8 +119,8 @@
     {
       "question": "Two weeks after undergoing an emergency cardiac catherization with stenting for unstable angina pectoris, a 61-year-old man has decreased urinary output and malaise. He has type 2 diabetes mellitus and osteoarthritis of the hips. Prior to admission, his medications were insulin and naproxen. He was also started on aspirin, clopidogrel, and metoprolol after the coronary intervention. His temperature is 38°C (100.4°F), pulse is 93/min, and blood pressure is 125/85 mm Hg. Examination shows mottled, reticulated purplish discoloration of the feet. Laboratory studies show:\nHemoglobin count 14 g/dL\nLeukocyte count 16,400/mm3\nSegmented neutrophils 56%\nEosinophils 11%\nLymphocytes 31%\nMonocytes 2%\nPlatelet count 260,000/mm3\nErythrocyte sedimentation rate 68 mm/h\nSerum\nUrea nitrogen 25 mg/dL\nCreatinine 4.2 mg/dL\nRenal biopsy shows intravascular spindle-shaped vacuoles. Which of the following is the most likely cause of this patient's symptoms?\"",
       "predicted_answer": "C",
-      "confidence": "Medium",
-      "reasoning": "1. **Reasoning analysis**:\n\n- **A. Renal papillary necrosis**: This is often associated with chronic NSAID use (naproxen in this case) in patients with diabetes, but the biopsy finding of \"intravascular spindle-shaped vacuoles\" is not typical. Renal papillary necrosis usually presents with flank pain, hematuria, and sloughed papillae, not eosinophilia or mottled skin discoloration.  \n- **B. Allergic interstitial nephritis**: This can cause acute kidney injury, eosinophilia, and is often drug-induced (e.g., NSAIDs). However, the biopsy finding of intravascular spindle-shaped vacuoles is not characteristic; interstitial nephritis typically shows eosinophilic infiltrates in the interstitium, not intravascular cholesterol clefts.  \n- **C. Cholesterol embolization**: This fits well: the patient recently underwent cardiac catheterization (a known risk factor), has acute kidney injury, eosinophilia, livedo reticularis (mottled purplish discoloration), and elevated ESR. The renal biopsy showing \"intravascular spindle-shaped vacuoles\" is classic for cholesterol crystal emboli after fixation.  \n- **D. Eosinophilic granulomatosis with polyangiitis (EGPA)**: This causes eosinophilia and renal impairment, but it usually involves asthma, sinusitis, and neuropathy, not mentioned here. The biopsy in EGPA typically shows necrotizing glomerulonephritis with eosinophilic infiltrates, not cholesterol emboli.  \n- **E. Polyarteritis nodosa**: Can cause renal impairment and skin lesions, but eosinophilia is not typical; it often presents with hypertension, abdominal pain, and neuropathy. Biopsy shows necrotizing inflammation of small/medium arteries, not cholesterol clefts.\n\n2. **Selection**:  \nThe most consistent diagnosis is **C. Cholesterol embolization**, given the history of recent catheterization, eosinophilia, livedo reticularis, acute kidney injury, and characteristic biopsy finding.\n\nAnswer: C",
+      "confidence": "Low",
+      "reasoning": "1. **Reasoning analysis**:\n\n- **A. Renal papillary necrosis**: This is often associated with chronic NSAID use (naproxen in this case) in patients with diabetes, presenting with acute kidney injury and sometimes papillary tissue in urine. However, the biopsy finding of *intravascular spindle-shaped vacuoles* is not characteristic; it’s more typical of sloughed papillae or necrotic debris, not cholesterol crystals. Also, eosinophilia is not a hallmark.  \n- **B. Allergic interstitial nephritis**: This can cause acute kidney injury, fever, eosinophilia (11% here), and is often drug-induced (possibly naproxen). However, the biopsy finding of intravascular spindle-shaped vacuoles is not consistent with AIN, which typically shows interstitial inflammation with eosinophils.  \n- **C. Cholesterol embolization**: This fits well: occurs after vascular procedures (cardiac catheterization), presents with acute kidney injury, livedo reticularis (mottled purplish discoloration of feet), eosinophilia, elevated ESR, and renal biopsy shows cholesterol clefts (spindle-shaped vacuoles are cholesterol crystals dissolved during processing).  \n- **D. Eosinophilic granulomatosis with polyangiitis (EGPA)**: Causes eosinophilia, renal impairment, and purpura, but typically presents with asthma, sinusitis, and neuropathy; biopsy would show vasculitis with eosinophilic infiltration, not cholesterol clefts.  \n- **E. Polyarteritis nodosa**: Causes systemic vasculitis, renal impairment, and livedo, but eosinophilia is not typical; biopsy shows necrotizing vasculitis of medium-sized arteries, not cholesterol emboli.\n\n2. **Selection**:  \nThe most consistent picture is **cholesterol embolization** given the post-catheterization timing, livedo reticularis, eosinophilia, acute kidney injury, and characteristic renal biopsy finding.\n\n**Answer: C**",
       "correct_answer": "Cholesterol embolization",
       "correct_idx": "C",
       "is_correct": true,
@@ -132,7 +132,7 @@
         "E"
       ],
       "retrieved_docs_count": 6,
-      "processing_time": 16.96,
+      "processing_time": 16.71,
       "retrieved_docs": [
         {
           "id": 36208,
@@ -174,12 +174,12 @@
     },
     {
       "question": "A 39-year-old woman is brought to the emergency department because of fevers, chills, and left lower quadrant pain. Her temperature is 39.1°C (102.3°F), pulse is 126/min, respirations are 28/min, and blood pressure is 80/50 mm Hg. There is blood oozing around the site of a peripheral intravenous line. Pelvic examination shows mucopurulent discharge from the cervical os and left adnexal tenderness. Laboratory studies show:\nPlatelet count 14,200/mm3\nFibrinogen 83 mg/mL (N = 200–430 mg/dL)\nD-dimer 965 ng/mL (N < 500 ng/mL)\nWhen phenol is applied to a sample of the patient's blood at 90°C, a phosphorylated N-acetylglucosamine dimer with 6 fatty acids attached to a polysaccharide side chain is identified. A blood culture is most likely to show which of the following?\"",
-      "predicted_answer": "B",
+      "predicted_answer": "D",
       "confidence": "Medium",
-      "reasoning": "1. **Reasoning Analysis**  \n\n- The patient presents with fever, hypotension, tachypnea, tachycardia, and laboratory findings of thrombocytopenia, low fibrinogen, and elevated D-dimer — consistent with **disseminated intravascular coagulation (DIC)**.  \n- The phenol test at 90°C detecting a phosphorylated N-acetylglucosamine dimer with fatty acids attached to a polysaccharide side chain suggests **endotoxin (lipid A of lipopolysaccharide)** identification, which is characteristic of **gram-negative bacteria**.  \n- The pelvic exam findings (mucopurulent cervical discharge, adnexal tenderness) suggest a **pelvic infection** leading to sepsis, likely from a genital tract source.  \n- Common genital tract pathogens causing septic shock with DIC include **Neisseria gonorrhoeae** or, less commonly in this presentation, other gram-negative organisms.  \n- **Option B** describes encapsulated, gram-negative coccobacilli forming grey colonies on charcoal blood agar — this fits *Neisseria gonorrhoeae* (coccobacilli to diplococci, requires chocolate agar/charcoal blood agar, grey colonies) and is consistent with the clinical picture of pelvic inflammatory disease and septic shock.  \n- Option A (coagulase-positive, gram-positive cocci) is *Staphylococcus aureus*, which can cause toxic shock but not typically identified by the phenol test for endotoxin.  \n- Option C (spore-forming, gram-positive bacilli) is *Bacillus* spp., not a common cause of pelvic sepsis.  \n- Option D (lactose-fermenting, gram-negative rods) are *Enterobacteriaceae* like E. coli, which can cause pelvic infection but the phenol test result is not specific to them, and the colony description does not match the charcoal agar clue.  \n- Option E (gamma-hemolytic, gram-positive cocci) are enterococci or others, not fitting the endotoxin clue.  \n\n2. **Most Appropriate Answer**  \nBased on the phenol test identifying endotoxin and the pelvic source, the organism is most likely a **gram-negative coccobacillus** such as *Neisseria gonorrhoeae*, which grows on charcoal blood agar with grey colonies.  \n\n**Answer: B**",
+      "reasoning": "1. **Reasoning analysis:**  \n   - The patient presents with fever, hypotension, tachycardia, tachypnea, and laboratory evidence of coagulopathy (thrombocytopenia, low fibrinogen, elevated D-dimer), suggesting disseminated intravascular coagulation (DIC) in the setting of sepsis.  \n   - The phenol test identifying a phosphorylated N-acetylglucosamine dimer with fatty acids attached to a polysaccharide side chain is characteristic of the **lipid A component of lipopolysaccharide (LPS)**, which is found in the outer membrane of **gram-negative bacteria**.  \n   - The pelvic examination findings (mucopurulent cervical discharge, adnexal tenderness) point to a pelvic infection, likely ascending to cause pelvic inflammatory disease or tubo-ovarian abscess, commonly associated with **encapsulated gram-negative organisms** like *Neisseria gonorrhoeae* or facultative intracellular organisms. However, the phenol test result specifically implicates an **enteric gram-negative rod** with endotoxin (LPS).  \n   - Among the options:  \n     - **A**: Coagulase-positive, gram-positive cocci (e.g., *Staphylococcus aureus*) do not produce LPS; colonies on methicillin-containing agar relate to MRSA, inconsistent with the phenol test.  \n     - **B**: Encapsulated gram-negative coccobacilli (e.g., *Haemophilus influenzae*, *Brucella*) can cause sepsis, and *Brucella* grows on charcoal blood agar, but the phenol test finding is more typical of enteric gram-negative rods.  \n     - **C**: Spore-forming gram-positive bacilli (e.g., *Bacillus* species) do not have LPS; casein agar is used for *Bacillus cereus*, which is not a common cause of pelvic sepsis with DIC.  \n     - **D**: Lactose-fermenting gram-negative rods (e.g., *Escherichia coli*) are common causes of urosepsis, pelvic infections, and endotoxin-mediated septic shock with DIC; they form pink colonies on MacConkey agar and possess LPS matching the phenol test result.  \n     - **E**: Gamma-hemolytic gram-positive cocci (e.g., enterococci) may cause pelvic infections but lack LPS and do not match the phenol test.  \n\n   The phenol test result, clinical presentation of septic shock with DIC, and pelvic source point to an **enteric gram-negative rod** such as *E. coli*, making option D the most consistent.\n\n2. **Selection:** D  \n\nAnswer: D",
       "correct_answer": "Lactose-fermenting, gram-negative rods forming pink colonies on MacConkey agar",
       "correct_idx": "D",
-      "is_correct": false,
+      "is_correct": true,
       "valid_options": [
         "A",
         "B",
@@ -188,7 +188,7 @@
         "E"
       ],
       "retrieved_docs_count": 6,
-      "processing_time": 18.93,
+      "processing_time": 20.37,
       "retrieved_docs": [
         {
           "id": 43475,
@@ -232,7 +232,7 @@
       "question": "A 35-year-old man comes to the physician because of itchy, watery eyes for the past week. He has also been sneezing multiple times a day during this period. He had a similar episode 1 year ago around springtime. He has iron deficiency anemia and ankylosing spondylitis. Current medications include ferrous sulfate, artificial tear drops, and indomethacin. He works as an elementary school teacher. His vital signs are within normal limits. Visual acuity is 20/20 without correction. Physical examination shows bilateral conjunctival injection with watery discharge. The pupils are 3 mm, equal, and reactive to light. Examination of the anterior chamber of the eye is unremarkable. Which of the following is the most appropriate treatment?",
       "predicted_answer": "B",
       "confidence": "Medium",
-      "reasoning": "1. **Reasoning analysis**  \n   - **A. Erythromycin ointment**: This is an antibacterial agent, appropriate for bacterial conjunctivitis. However, the patient’s presentation (itchy, watery eyes, sneezing, seasonal recurrence, no purulent discharge) suggests allergic conjunctivitis, not bacterial infection.  \n   - **B. Ketotifen eye drops**: Ketotifen is an antihistamine/mast cell stabilizer used for allergic conjunctivitis. The patient’s symptoms (itching, watery discharge, seasonal pattern, sneezing) are classic for allergic conjunctivitis, making this a suitable treatment.  \n   - **C. Warm compresses**: These are typically used for meibomian gland dysfunction, blepharitis, or styes, not for allergic symptoms.  \n   - **D. Fluorometholone eye drops**: This is a corticosteroid used for inflammatory eye conditions (e.g., uveitis, severe allergic conjunctivitis unresponsive to other treatments). Given the patient’s ankylosing spondylitis (risk of uveitis), but the exam shows an unremarkable anterior chamber, uveitis is unlikely. Steroids are not first-line for simple allergic conjunctivitis due to potential side effects.  \n   - **E. Latanoprost eye drops**: This is a prostaglandin analog for glaucoma, which is not indicated here (normal visual acuity, no signs of glaucoma).  \n\n2. **Selection of the most appropriate answer**:  \n   The patient’s seasonal itchy, watery eyes with sneezing and conjunctival injection point toward **allergic conjunctivitis**. Ketotifen eye drops (B) are a standard first-line therapy for this condition, providing both symptom relief and mast cell stabilization.  \n\nAnswer: B",
+      "reasoning": "1. **Reasoning analysis**  \n   - **A. Erythromycin ointment**: This is an antibacterial agent, appropriate for bacterial conjunctivitis. However, the patient’s presentation (itchy, watery eyes, sneezing, seasonal recurrence, no purulent discharge) suggests allergic conjunctivitis, not bacterial infection.  \n   - **B. Ketotifen eye drops**: Ketotifen is an antihistamine/mast cell stabilizer used for allergic conjunctivitis. The patient’s symptoms (itching, watery discharge, seasonal pattern, sneezing) are classic for allergic conjunctivitis, making this a suitable treatment.  \n   - **C. Warm compresses**: These are typically used for meibomian gland dysfunction, blepharitis, or styes, not for allergic symptoms.  \n   - **D. Fluorometholone eye drops**: This is a corticosteroid for inflammatory eye conditions (e.g., uveitis, severe inflammation). Given the patient’s ankylosing spondylitis (risk of uveitis), the exam shows normal anterior chamber, so uveitis is unlikely. Steroids are not first-line for simple allergic conjunctivitis due to potential side effects.  \n   - **E. Latanoprost eye drops**: This is a prostaglandin analog for glaucoma, which is not indicated here (normal visual acuity, no signs of glaucoma).  \n\n2. **Selection of the most appropriate answer**  \n   The patient’s seasonal itchy, watery eyes with sneezing and conjunctival injection point to **allergic conjunctivitis**. Ketotifen eye drops are a standard first-line therapy for allergic conjunctivitis due to their antihistamine and mast cell–stabilizing effects.  \n\n**Answer: B**",
       "correct_answer": "Ketotifen eye drops",
       "correct_idx": "B",
       "is_correct": true,
@@ -244,7 +244,7 @@
         "E"
       ],
       "retrieved_docs_count": 6,
-      "processing_time": 14.5,
+      "processing_time": 13.76,
       "retrieved_docs": [
         {
           "id": 23706,
@@ -281,6 +281,286 @@
           "score": 0.5478,
           "snippet": "inflammation. However, prolonged use of corticos-teroid drops increases the risk of side effects. An...",
           "full_text": "inflammation. However, prolonged use of corticos-teroid drops increases the risk of side effects. Antibiotic drops may also be used for treatment of complementary infections. Viral conjunctivitis usually resolves within 3 weeks. However, in worst cases it may take more than a month. FIGURE F24.4.1 • Conjunctivitis. This photograph of the lower part of the eyeball with reflected lower eyelid shows an infected conjunctiva. The enlarged blood vessels of the conjunctiva are responsible for moderate ..."
+        }
+      ]
+    },
+    {
+      "question": "A 39-year-old man presents to the emergency department because of progressively worsening chest pain and nausea that started at a local bar 30 minutes prior. The pain radiates to the epigastric area. He has a 5-year history of untreated hypertension. He has smoked 1 pack of cigarettes daily for the past 5 years and started abusing cocaine 2 weeks before his emergency room visit. The patient is diaphoretic and in marked distress. What should be the first step in management?",
+      "predicted_answer": "C",
+      "confidence": "Medium",
+      "reasoning": "1. **Reasoning analysis**  \n\n- **A. Diltiazem** – A non-dihydropyridine calcium channel blocker that can be used for rate control in atrial fibrillation or angina, but not first-line for cocaine-associated chest pain due to risk of unopposed alpha-adrenergic effects if used alone in this setting.  \n- **B. Labetalol** – A combined alpha- and beta-blocker; theoretically better than pure beta-blockers in cocaine toxicity, but still controversial because beta-blockade can leave alpha-effects unopposed, potentially worsening hypertension and coronary vasoconstriction.  \n- **C. Nitroglycerin** – A vasodilator that can relieve coronary vasospasm, improve coronary blood flow, and lower blood pressure; first-line for cocaine-induced chest pain with hypertension according to guidelines.  \n- **D. Propranolol** – A non-selective beta-blocker; contraindicated early in cocaine toxicity due to risk of unopposed alpha-adrenergic stimulation causing worsened hypertension and coronary vasoconstriction.  \n- **E. Reassurance and continuous monitoring** – Inadequate initial step given acute chest pain, hypertension, cocaine use, and signs of distress; requires active management for possible acute coronary syndrome or cocaine toxicity.  \n\nGiven the patient’s presentation (cocaine use, chest pain, hypertension, diaphoresis), the first step should address coronary vasospasm and hypertension without risking unopposed alpha-effects. Nitroglycerin is appropriate for this.  \n\n2. **Selection**  \nThe most appropriate first step in management is **C. Nitroglycerin**.  \n\n3. **Final answer**  \n\nAnswer: C",
+      "correct_answer": "Reassurance and continuous monitoring",
+      "correct_idx": "E",
+      "is_correct": false,
+      "valid_options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "retrieved_docs_count": 6,
+      "processing_time": 13.53,
+      "retrieved_docs": [
+        {
+          "id": 68920,
+          "score": 0.5402,
+          "snippet": "interventions have been instituted, one can begin a more detailed evaluation to make a specific diag...",
+          "full_text": "interventions have been instituted, one can begin a more detailed evaluation to make a specific diagnosis. This includes gathering any available history and performing a toxicologically oriented physical examination. Other causes of coma or seizures such as head trauma, meningitis, or metabolic abnormalities should be sought and treated. Some common intoxications are described under Common Toxic Syndromes. A. History Oral statements about the amount and even the type of drug ingested in toxic em..."
+        },
+        {
+          "id": 23046,
+          "score": 0.524,
+          "snippet": "lessen over time, leading to dose escalation and, occasionally, a worsening of pain due to physical ...",
+          "full_text": "lessen over time, leading to dose escalation and, occasionally, a worsening of pain due to physical dependence. Drugs of different classes can be used in combination to optimize pain control. It is worth emphasizing that many patients, especially those with chronic pain, seek medical attention primarily because they are suffering and because only physicians can provide the medications required for pain relief. A primary responsibility of all physicians is to minimize the physical and emotional d..."
+        },
+        {
+          "id": 43068,
+          "score": 0.5101,
+          "snippet": "with poor nutrition and prenatal health care as well as polydrug abuse that may contribute to the ri...",
+          "full_text": "with poor nutrition and prenatal health care as well as polydrug abuse that may contribute to the risk for perinatal disease. Psychological dependence on cocaine, indicated by inability to abstain from frequent compulsive use, has been reported. Although the occurrence of withdrawal syndromes involving psychomotor agitation and autonomic hyperactivity remains controversial, severe depression (“crashing”) following cocaine intoxication may accompany drug withdrawal. Treatment of cocaine overdose ..."
+        },
+        {
+          "id": 64719,
+          "score": 0.5061,
+          "snippet": "excreted drug back into the blood (prolonging the effects of the overdose). Sodium bicarbonate, a we...",
+          "full_text": "excreted drug back into the blood (prolonging the effects of the overdose). Sodium bicarbonate, a weak base, is an important component of the management of aspirin overdose. It causes alkalosis, reducing entry into tissues, and increases the pH of the urine, enhancing renal clearance of the drug. See the discussion of the ionization of weak acids and weak bases in the text. Mark von Zastrow, MD, PhD* A 51-year-old man presents to the emergency department due to acute difficulty breathing. The pa..."
+        },
+        {
+          "id": 23068,
+          "score": 0.4767,
+          "snippet": "cause of the discomfort that may be life-threatening. The high-risk conditions of principal concern ...",
+          "full_text": "cause of the discomfort that may be life-threatening. The high-risk conditions of principal concern are acute cardiopulmonary processes, including ACS, acute aortic syndrome, pulmonary embolism, tension pneumothorax, and pericarditis with tamponade. Among non-cardiopulmonary causes of chest pain, esophageal rupture likely holds the greatest urgency for diagnosis. Patients with these conditions may deteriorate rapidly despite initially appearing well. The remaining population with non-cardiopulmo..."
+        },
+        {
+          "id": 22307,
+          "score": 0.4717,
+          "snippet": "absence of fever and a clear chest examination, the physician prescribes medication for acute bronch...",
+          "full_text": "absence of fever and a clear chest examination, the physician prescribes medication for acute bronchitis and sends the patient home with the reassurance that his illness was not serious. Following a sleepless night with significant dyspnea, the patient develops nausea and vomiting and collapses. He presents to the emergency department in cardiac arrest and is unable to be resuscitated. His autopsy shows a posterior wall myocardial infarction and a fresh thrombus in an atherosclerotic right coron..."
+        }
+      ]
+    },
+    {
+      "question": "A 68-year-old male comes to the physician for evaluation of right flank pain. He has a history of diabetes and peripheral artery disease. His blood pressure is 160/90 mm Hg. Physical examination shows abdominal tenderness and right flank tenderness. An ultrasound shows dilation of the right ureter and renal pelvis. Which of the following is the most likely underlying cause of this patient's condition?",
+      "predicted_answer": "B",
+      "confidence": "Medium",
+      "reasoning": "1. **Reasoning analysis**:\n\n- **A. Renal artery stenosis**: While this patient has hypertension and peripheral artery disease (risk factors for vascular disease), renal artery stenosis typically causes renovascular hypertension and possibly ischemic nephropathy, but it does not directly cause ureteral dilation or renal pelvis dilation. The ultrasound findings point to urinary tract obstruction, not reduced renal perfusion.\n\n- **B. Benign prostatic hyperplasia**: This is a common cause of urinary obstruction in older men, leading to hydronephrosis (dilation of the ureter and renal pelvis). Given the patient’s age, symptoms of flank pain, and ultrasound findings, BPH is a strong candidate as it can cause bilateral or unilateral upper tract dilation due to bladder outlet obstruction.\n\n- **C. Diabetic nephropathy**: This condition involves progressive kidney damage from diabetes, leading to proteinuria, hypertension, and reduced GFR, but it does not typically cause acute flank pain or structural dilation of the ureter and renal pelvis.\n\n- **D. Common iliac artery aneurysm**: While an aneurysm could potentially cause ureteral obstruction if it compresses the ureter, this is relatively rare. The patient’s peripheral artery disease increases atherosclerosis risk, but the most common cause of ureteral dilation in an older male is still lower urinary tract obstruction, not vascular compression.\n\n- **E. Urethral stricture**: This can cause obstructive uropathy and hydronephrosis, but it usually presents with lower urinary tract symptoms (e.g., weak stream, straining). In an elderly male with diabetes and hypertension, BPH is statistically more likely than a urethral stricture as the cause of ureteral and renal pelvis dilation.\n\n2. **Selection**:  \nBased on the clinical presentation (elderly male, flank pain, hypertension, ultrasound showing ureter and renal pelvis dilation) and common etiologies, benign prostatic hyperplasia is the most likely underlying cause.\n\n**Answer: B**",
+      "correct_answer": "Common iliac artery aneurysm",
+      "correct_idx": "D",
+      "is_correct": false,
+      "valid_options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "retrieved_docs_count": 6,
+      "processing_time": 15.15,
+      "retrieved_docs": [
+        {
+          "id": 36618,
+          "score": 0.5709,
+          "snippet": "339-2). Enlarged kidneys can each reach a fourfold increase in length and weigh up to 20 times the n...",
+          "full_text": "339-2). Enlarged kidneys can each reach a fourfold increase in length and weigh up to 20 times the normal weight. The clinical presentations of ADPKD are highly variable. Although many patients are asymptomatic until the fourth to fifth decade of life and are diagnosed by incidental discoveries of hypertension or abdominal masses, back or flank pain is a frequent symptom in ~60% of patients with ADPKD. The pain may result from renal cyst infection, hemorrhage, or nephrolithiasis. Gross hematuria..."
+        },
+        {
+          "id": 36755,
+          "score": 0.5586,
+          "snippet": "GFR, glomerular filtration rate. lower abdomen, testes, or labia. By contrast, more insidious causes...",
+          "full_text": "GFR, glomerular filtration rate. lower abdomen, testes, or labia. By contrast, more insidious causes of obstruction, such as chronic narrowing of the ureteropelvic junction, may produce little or no pain and yet result in total destruction of the affected kidney. Flank pain that occurs only with micturition is pathognomonic of vesicoureteral reflux. Obstruction of urine flow results in an increase in hydrostatic pressures proximal to the site of obstruction. It is this buildup of pressure that l..."
+        },
+        {
+          "id": 23104,
+          "score": 0.5435,
+          "snippet": "characterized by severe suprapubic and flank pain that radiates to the penis, scrotum, or inner aspe...",
+          "full_text": "characterized by severe suprapubic and flank pain that radiates to the penis, scrotum, or inner aspect of the upper thigh. Obstruction of the ureteropelvic junction manifests as pain near the costovertebral angle, whereas obstruction of the remainder of the ureter is associated with flank pain that often extends into the same side of the abdomen. Vascular Disturbances A frequent misconception is that pain due to intraabdominal vascular disturbances is sudden and catastrophic in nature. Certain d..."
+        },
+        {
+          "id": 79652,
+          "score": 0.5292,
+          "snippet": "in response to Figure 23-44. Abdominal aortogram reveals a left renal artery fibromuscular dysplasia...",
+          "full_text": "in response to Figure 23-44. Abdominal aortogram reveals a left renal artery fibromuscular dysplasia (arrows) with a characteristic “string of beads” appearance.Brunicardi_Ch23_p0897-p0980.indd 93527/02/19 4:14 PM 936SPECIFIC CONSIDERATIONSPART IIFigure 23-45. Magnetic resonance angiography of the abdominal aorta reveals the presence of a left renal artery fibromuscular dys-plasia (arrows).estrogenic stimuli during the reproductive years, unusual trac-tion forces on affected vessels, and mural i..."
+        },
+        {
+          "id": 973,
+          "score": 0.5279,
+          "snippet": "or stenosed. Such patients develop similar (ischemic) pain in the calf muscles called intermittent c...",
+          "full_text": "or stenosed. Such patients develop similar (ischemic) pain in the calf muscles called intermittent claudication. How does the blood get to the gluteal muscles? Blood arrives at the aortic bifurcation and then passes into the common iliac arteries, which divide into the internal and external iliac vessels. The internal iliac artery then divides into anterior and posterior divisions, which in turn give rise to vessels that leave the pelvis by passing through the greater sciatic foramen and supply ..."
+        },
+        {
+          "id": 62644,
+          "score": 0.5267,
+          "snippet": "stenosis, or a small ventral septal defect. Pulses should be palpated in the upper and lower extremi...",
+          "full_text": "stenosis, or a small ventral septal defect. Pulses should be palpated in the upper and lower extremities (over the brachial and femoral arteries). Blood pressure in the upper and lower extremities should be measured in all patients with a murmur or heart failure. An upperto-lower extremity gradient of more than 10 to 20 mm Hg suggests coarctation of the aorta. The liver may be palpable 2 cm below the right costal margin. The spleen tip is less likely to be palpable. A left-sided liver suggests s..."
+        }
+      ]
+    },
+    {
+      "question": "A 65-year-old man is brought to the emergency department 30 minutes after the onset of acute chest pain. He has hypertension and asthma. Current medications include atorvastatin, lisinopril, and an albuterol inhaler. He appears pale and diaphoretic. His pulse is 114/min and blood pressure is 130/88 mm Hg. An ECG shows ST-segment depressions in leads II, III, and aVF. Laboratory studies show an increased serum troponin T concentration. The patient is treated for acute coronary syndrome and undergoes percutaneous transluminal coronary angioplasty. At the time of discharge, echocardiography shows a left ventricular ejection fraction of 58%. In addition to aspirin, which of the following drugs should be added to this patient's medication regimen?",
+      "predicted_answer": "C",
+      "confidence": "Medium",
+      "reasoning": "1. **Reasoning analysis**:\n\n- **A. Nifedipine**: This is a dihydropyridine calcium channel blocker that can cause reflex tachycardia and is generally avoided in acute coronary syndrome (ACS), especially in patients with tachycardia. It is not a standard secondary prevention medication post-ACS unless there is a specific indication like vasospasm or hypertension not controlled with other agents.  \n- **B. Enoxaparin**: This is an anticoagulant used in the acute management of ACS (especially NSTEMI) but is typically administered during the hospitalization phase, not continued long-term at discharge unless there is another indication (e.g., atrial fibrillation, venous thromboembolism).  \n- **C. Clopidogrel**: This is a P2Y12 inhibitor (antiplatelet agent) that, in combination with aspirin (dual antiplatelet therapy, DAPT), is standard of care after percutaneous coronary intervention (PCI) to prevent stent thrombosis and recurrent ischemic events. The patient underwent angioplasty (likely with stent placement), so clopidogrel is indicated.  \n- **D. Spironolactone**: This aldosterone antagonist is used in post-MI patients with reduced ejection fraction (<40%) and symptoms of heart failure. The patient’s LVEF is 58% (normal), so spironolactone is not indicated.  \n- **E. Propranolol**: This non-selective beta-blocker is generally avoided in patients with asthma due to risk of bronchospasm. Although beta-blockers are often indicated post-MI, a cardioselective agent (e.g., metoprolol) would be preferred in asthma if necessary.  \n\n2. **Selection of the most appropriate answer**:  \nBased on the patient’s presentation (NSTEMI with elevated troponin, ST depressions, PCI performed) and discharge needs, the most appropriate addition to aspirin is clopidogrel for DAPT.  \n\n**Answer: C**",
+      "correct_answer": "Clopidogrel",
+      "correct_idx": "C",
+      "is_correct": true,
+      "valid_options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "retrieved_docs_count": 6,
+      "processing_time": 16.1,
+      "retrieved_docs": [
+        {
+          "id": 9370,
+          "score": 0.6319,
+          "snippet": "by elevations in troponin I, troponin T, or CK-MB. Patients should be risk stratified according to t...",
+          "full_text": "by elevations in troponin I, troponin T, or CK-MB. Patients should be risk stratified according to the TIMI (Thrombolysis in Myocardial Infarction study) criteria to determine the likelihood of adverse cardiac events (see Table 2.1-10). Unstable angina is not associated with elevated cardiac markers, but ST changes may be seen on ECG and are indicative of high-risk occlusions. NSTEMI is diagnosed by serial cardiac enzymes and ECG. Acute treatment of symptoms is the same as that for stable angina..."
+        },
+        {
+          "id": 64719,
+          "score": 0.6256,
+          "snippet": "excreted drug back into the blood (prolonging the effects of the overdose). Sodium bicarbonate, a we...",
+          "full_text": "excreted drug back into the blood (prolonging the effects of the overdose). Sodium bicarbonate, a weak base, is an important component of the management of aspirin overdose. It causes alkalosis, reducing entry into tissues, and increases the pH of the urine, enhancing renal clearance of the drug. See the discussion of the ionization of weak acids and weak bases in the text. Mark von Zastrow, MD, PhD* A 51-year-old man presents to the emergency department due to acute difficulty breathing. The pa..."
+        },
+        {
+          "id": 34799,
+          "score": 0.6122,
+          "snippet": "derive the greatest benefit from an early invasive strategy. For example, in the TACTICSTIMI 18 Tria...",
+          "full_text": "derive the greatest benefit from an early invasive strategy. For example, in the TACTICSTIMI 18 Trial, an early invasive strategy conferred a 40% reduction in recurrent cardiac events in patients with an elevated cTn level, whereas no benefit was observed in those without detectable troponin. Patients should be placed at bed rest with continuous ECG monitoring for ST-segment deviation and cardiac arrhythmias. Ambulation is permitted if the patient shows no recurrence of ischemia (symptoms or ECG..."
+        },
+        {
+          "id": 12864,
+          "score": 0.5972,
+          "snippet": "basis until a dose of 25 mg is reached. Eliminating one daily dose each day until the drug is stoppe...",
+          "full_text": "basis until a dose of 25 mg is reached. Eliminating one daily dose each day until the drug is stopped was considered the safest method of withdrawal; no consensus on the timing or duration of steroid tapering exists. Addison’s disease is uncommon but should be considered in the differential diagnosis if the patient develops perioperative hypotension after steroids are withdrawn. In addition to blood and isotonic ﬂuid replacement, a “stress” dose of steroids should be given if adrenal insufficien..."
+        },
+        {
+          "id": 65514,
+          "score": 0.596,
+          "snippet": "shortness of breath, and fatigue. She has a history of hypertension. An electrocardiogram (ECG) show...",
+          "full_text": "shortness of breath, and fatigue. She has a history of hypertension. An electrocardiogram (ECG) shows atrial fibrillation with a ventricular response of 122 beats/min (bpm) and signs of left ventricular hypertrophy. She is anticoagulated with warfarin and started on sustained-release metoprolol, 50 mg/d. After 7 days, her rhythm reverts to normal sinus rhythm spontaneously. However, over the ensuing month, she continues to have intermittent palpita-tions and fatigue. Continuous ECG recording ove..."
+        },
+        {
+          "id": 67247,
+          "score": 0.5896,
+          "snippet": "rarely, myocardial infarction and congestive heart failure (CHF). 3. Gastrointestinal: Abdominal pai...",
+          "full_text": "rarely, myocardial infarction and congestive heart failure (CHF). 3. Gastrointestinal: Abdominal pain, dyspepsia, nausea, vomiting, and rarely, ulcers or bleeding. 4. Hematologic: Rare thrombocytopenia, neutropenia, or even aplastic anemia. 5. Hepatic: Abnormal liver function test results and rare liver failure. 6. Pulmonary: Asthma. 7. Skin: Rashes, all types, pruritus. 8. Renal: Renal insufficiency, renal failure, hyperkalemia, and proteinuria. Aspirin’s long use and availability without presc..."
+        }
+      ]
+    },
+    {
+      "question": "A 37-year-old-woman presents to her primary care physician requesting a new form of birth control. She has been utilizing oral contraceptive pills (OCPs) for the past 8 years, but asks to switch to an intrauterine device (IUD). Her vital signs are: blood pressure 118/78 mm Hg, pulse 73/min and respiratory rate 16/min. She is afebrile. Physical examination is within normal limits. Which of the following past medical history statements would make copper IUD placement contraindicated in this patient?",
+      "predicted_answer": "C",
+      "confidence": "Medium",
+      "reasoning": "1. **Reasoning analysis**:\n\n- **A. A history of stroke or venous thromboembolism**: This is not a contraindication for copper IUD placement. Copper IUDs do not contain hormones, so they do not increase the risk of thromboembolic events, unlike combined oral contraceptive pills. Therefore, this history would not preclude copper IUD use.\n\n- **B. Current tobacco use**: Tobacco use is a relative contraindication for estrogen-containing contraceptives due to increased cardiovascular risks, but copper IUDs are non-hormonal and safe for smokers. This is not a contraindication.\n\n- **C. Active or recurrent pelvic inflammatory disease (PID)**: Active PID is a contraindication for IUD placement due to the risk of exacerbating infection or causing complications. Recurrent PID may also increase the risk of future infections with an IUD in place. This aligns with standard guidelines that caution against IUD use in the presence of active or recurrent pelvic infections.\n\n- **D. Past medical history of breast cancer**: Breast cancer history is a contraindication for hormonal IUDs (like levonorgestrel-releasing IUDs) due to theoretical risks with progestin exposure, but copper IUDs are hormone-free and generally considered safe in breast cancer survivors. Thus, this is not a contraindication for a copper IUD.\n\n- **E. Known liver neoplasm**: Liver neoplasms are a contraindication for hormonal contraceptives (particularly those containing estrogen) due to potential effects on liver metabolism or tumor growth, but copper IUDs do not affect the liver and are safe in this context. This is not a contraindication.\n\nBased on the provided medical knowledge, Document 2 specifically mentions that \"copper allergy and Wilson’s disease are contraindications to the use of copper IUDs,\" but none of the options include these. However, standard medical practice and guidelines (implied in the documents) also contraindicate IUD use in the setting of active or recurrent PID due to infection risks.\n\n2. **Selection of the most appropriate answer**:  \nThe contraindication relevant to the options given is **C. Active or recurrent pelvic inflammatory disease (PID)**.\n\n3. **Final answer**:\n\nAnswer: C",
+      "correct_answer": "Active or recurrent pelvic inflammatory disease (PID)",
+      "correct_idx": "C",
+      "is_correct": true,
+      "valid_options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "retrieved_docs_count": 6,
+      "processing_time": 17.17,
+      "retrieved_docs": [
+        {
+          "id": 55262,
+          "score": 0.6939,
+          "snippet": "the Cu-IUD speciically, copper levels rise in the cervical mucus of users and act to decrease sperm ...",
+          "full_text": "the Cu-IUD speciically, copper levels rise in the cervical mucus of users and act to decrease sperm motility and viability (Jecht, 1973). he above efects are considered primary for contraception because ovulation inhibition is inconsistent with the LNG-IUS and lacking with the Cu-IUD (Nilsson, 1984). FIGURE 38-1 Intrauterine devices (IUDs). A.ParaGard T 380A copper IUD. B. Mirena levonorgestrel-releasing intrauterine system. (Reproduced with permission from Stuart GS: Contraception and steriliza..."
+        },
+        {
+          "id": 11024,
+          "score": 0.6396,
+          "snippet": "tumors that distort the endometrial cavity (87). Infection with HIV is not considered a contraindica...",
+          "full_text": "tumors that distort the endometrial cavity (87). Infection with HIV is not considered a contraindication for IUD use. No increase in pelvic infection, female-to-male transmission, or viral shedding was found among HIV-1 infected women (89,90). Copper allergy and Wilson’s disease are contraindications to the use of copper IUDs. IUDs are appropriate for long-term contraception in most women given their ease of use, high efficacy, and favorable side effect profile. Nulliparous women, adolescents, w..."
+        },
+        {
+          "id": 11183,
+          "score": 0.6352,
+          "snippet": "copper IUD (GyneFix) and the TCu380A IUD: results of an 8-year multicenter randomized comparative tr...",
+          "full_text": "copper IUD (GyneFix) and the TCu380A IUD: results of an 8-year multicenter randomized comparative trial. Contraception 2009;80:133–141. 84. Hubacher D, Lara-Ricalde R, Taylor D, et al. Use of copper intrauterine device and the risk of tubal infertility among nulligravid women. N Engl J Med 2001;345:561–567. 85. Vessey M, Doll R, Peto R, et al. A long term follow up study of women using different methods of contraception—an interim report. J Biosoc Sci 1974;8:373–420. 86. Sivin I, Stern J, Coutin..."
+        },
+        {
+          "id": 55344,
+          "score": 0.6261,
+          "snippet": "Schellschmidt I, Apter 0: A randomized, phase II study describing the eicacy, bleeding proile, and s...",
+          "full_text": "Schellschmidt I, Apter 0: A randomized, phase II study describing the eicacy, bleeding proile, and safety of two low-dose levonorgestrel-releasing intrauterine contraceptive systems and Mirena. Fertil Steril 97(3):616, 2012 Godfrey EM, Folger SG, Jeng G, et al: Treatment of bleeding irregularities in women with copper-containing IUDs: a systematic review. Contraception 87(5):549,n2013 Grimes DA, Jones LB, Lopez LM, et al: Oral contraceptives for functional ovarian cysts. Cochrane Database Syst R..."
+        },
+        {
+          "id": 11110,
+          "score": 0.6184,
+          "snippet": "women 18 years of age and over. The Copper Intrauterine Device for Emergency Contraception Postcoita...",
+          "full_text": "women 18 years of age and over. The Copper Intrauterine Device for Emergency Contraception Postcoital insertion of a copper IUD was first reported by Lippes et al. in 1976 (272). In initial trials the device was inserted within 7 days of intercourse and was more effective than steroids for emergency contraception. Studies included women only within 5 days from intercourse. The multicenter trial by Wu and colleagues is an example of the superb efficacy offered by the copper T380A (273). Of 1,893 ..."
+        },
+        {
+          "id": 11025,
+          "score": 0.6158,
+          "snippet": "increased by comparison to interval insertion. The only disadvantage is that the expulsion rate is h...",
+          "full_text": "increased by comparison to interval insertion. The only disadvantage is that the expulsion rate is higher. In comparing postpartum to interval insertion, all the women requesting postpartum IUD received the device, but many women scheduled for interval insertion did not return. When surveyed at 6 months postpartum, more women who had postpartum insertion were wearing IUDs than were those who had scheduled for interval insertion (94). Goodman and colleagues found many fewer repeat abortions among..."
+        }
+      ]
+    },
+    {
+      "question": "A 23-year-old woman comes to the physician because she is embarrassed about the appearance of her nails. She has no history of serious illness and takes no medications. She appears well. A photograph of the nails is shown. Which of the following additional findings is most likely in this patient?",
+      "predicted_answer": "A",
+      "confidence": "Medium",
+      "reasoning": "1. **Reasoning analysis**:\n\n- **Option A (Silvery plaques on extensor surfaces)**: This is characteristic of psoriasis, which can also cause nail changes such as pitting, onycholysis, or oil spots. However, the provided documents do not specifically link psoriasis to the nail findings described in Document 4 (nail dystrophy in lichen planus or vitiligo), so this is less directly supported.\n\n- **Option B (Flesh-colored papules in the lumbosacral region)**: This suggests neurofibromatosis or other conditions, but there is no direct connection in the documents to nail dystrophy.\n\n- **Option C (Erosions of the dental enamel)**: This is associated with bulimia nervosa or gastroesophageal reflux, but no link to nail abnormalities is indicated in the provided documents.\n\n- **Option D (Pallor of the conjunctival mucosa)**: This is a sign of anemia, which is not directly related to the nail findings described in Document 4 (lichen planus or vitiligo).\n\n- **Option E (Holosystolic murmur at the left lower sternal border)**: This suggests a ventricular septal defect or tricuspid regurgitation, which is unrelated to the dermatologic nail findings.\n\nDocument 4 specifically mentions \"Nail dystrophy, as seen in this patient’s thumb-nail, may also be a feature\" in the context of lichen planus, which presents with \"multiple flat-topped, violaceous papules and plaques.\" Lichen planus can also involve mucous membranes, skin, and nails. While the question focuses on nail appearance, the most likely associated finding in a patient with lichen planus would be skin lesions (such as violaceous papules/plaques), but none of the options directly match that. However, among the options, none are classic for lichen planus except possibly oral lesions (erosions), but option C refers to dental enamel erosions (more typical of bulimia or acid reflux), not mucosal erosions of lichen planus. Given the lack of a perfect match, the nail dystrophy clue points toward a systemic condition with skin and nail involvement. Psoriasis (option A) is a common cause of nail changes and silvery plaques on extensor surfaces, but Document 4 does not mention psoriasis. However, in standard medical knowledge, nail dystrophy can occur in psoriasis, lichen planus, or other conditions. Since Document 4 shows lichen planus with nail dystrophy and violaceous papules/plaques, and option A (silvery plaques) is psoriasis-specific, it's not a direct match. But among the given choices, none fit lichen planus perfectly. Re-examining: Lichen planus can have oral mucosal involvement (erosions/white streaks), but option C says \"erosions of the dental enamel,\" which is different from mucosal erosions. Thus, no option is ideal, but if the photo shows nail changes of lichen planus, the most likely associated finding in the options might be skin lesions (A), though \"silvery\" is psoriatic, not lichen planus. Alternatively, if the nail dystrophy is due to lichen planus, oral lesions (not in options) are common, but option C is the closest (though incorrect as it specifies enamel). Given the ambiguity, and that the documents do not provide enough to match any option perfectly, but in standard knowledge, nail changes like pitting/oil spots are classic for psoriasis (A). Document 4's lichen planus nail dystrophy might be associated with skin papules (not in options) or oral lesions. Since the question says \"most likely,\" and given common associations, none fit exactly, but if the nail appearance is pitting/silvery, then A is correct. The provided documents don't confirm, but Document 4's nail dystrophy in lichen planus suggests skin findings (violaceous papules), not listed. Among options, the most plausible in a young woman with nail changes could be psoriasis (A) or anemia (D) if koilonychia, but not specified. However, the embarrassment about nail appearance and otherwise well suggests cosmetic dermatologic issue like psoriasis or lichen planus. Since A is a classic skin finding in psoriasis (which causes nail changes), and psoriasis is common, A is the best match.\n\n2. **Selection of the most appropriate answer**:  \nGiven the reasoning, the most likely associated finding in a patient with nail dystrophy (possibly from psoriasis or lichen planus) is silvery plaques on extensor surfaces (A), as this is a hallmark of psoriasis, a common cause of nail abnormalities.\n\n**Answer: A**",
+      "correct_answer": "Silvery plaques on extensor surfaces",
+      "correct_idx": "A",
+      "is_correct": true,
+      "valid_options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "retrieved_docs_count": 6,
+      "processing_time": 37.21,
+      "retrieved_docs": [
+        {
+          "id": 51755,
+          "score": 0.4925,
+          "snippet": "rather youthful, girlish appearance and coquettish (“seductive”) manner of the patients, these by no...",
+          "full_text": "rather youthful, girlish appearance and coquettish (“seductive”) manner of the patients, these by no means characterize most patients in the current era. The abdomen may be diffusely and exceedingly tender but without other signs of abdominal disease. The so-called stigmata of hysteria—that is, corneal anesthesia; absence of gag reflex; spots of pain and tenderness over the scalp, sternum, breasts, lower ribs, and ovaries—are often suggested by the examiner and are too inconsistent to be of much..."
+        },
+        {
+          "id": 24776,
+          "score": 0.4853,
+          "snippet": "that can be associated with pruritus include chronic renal disease, cholestasis, pregnancy, malignan...",
+          "full_text": "that can be associated with pruritus include chronic renal disease, cholestasis, pregnancy, malignancy, thyroid disease, polycythemia vera, and delusions of parasitosis. PART 2 Cardinal Manifestations and Presentation of Diseases APPROACH TO THE PATIENT: In examining the skin it is usually advisable to assess the patient before taking an extensive history. This approach ensures that the entire cutaneous surface will be evaluated, and objective findings can be integrated with relevant historical ..."
+        },
+        {
+          "id": 32189,
+          "score": 0.4732,
+          "snippet": "noted at the site of IV catheter placement. The skin of patients with HIV infection is often a targe...",
+          "full_text": "noted at the site of IV catheter placement. The skin of patients with HIV infection is often a target organ for drug reactions (Chap. 74). Although most skin reactions are mild and not necessarily an indication to discontinue therapy, patients may have particularly severe cutaneous reactions, including erythroderma, 1263 Stevens-Johnson syndrome, and toxic epidermal necrolysis, as a reaction to drugs—particularly sulfa drugs, nonnucleoside reverse transcriptase inhibitors, abacavir, amprenavir, ..."
+        },
+        {
+          "id": 25080,
+          "score": 0.4679,
+          "snippet": "distribution. B. Allergic contact reaction to nickel, chronic phase, with an erythematous, lichenifi...",
+          "full_text": "distribution. B. Allergic contact reaction to nickel, chronic phase, with an erythematous, lichenified, weeping plaque on skin chronically exposed to a metal snap. (B: Courtesy of Robert Swerlick, MD; with permission.) FIguRE 76e-9 Lichen planus, with multiple flat-topped, violaceous papules and plaques. Nail dystrophy, as seen in this patient’s thumb-nail, may also be a feature. (Courtesy of Robert Swerlick, MD; with per-mission.) FIguRE 76e-11 Vitiligo in a typical acral distribution, with str..."
+        },
+        {
+          "id": 84578,
+          "score": 0.4656,
+          "snippet": "and noncutaneous malignancies); benign bony tumors; malignant bony tumors; and secondary metastatic ...",
+          "full_text": "and noncutaneous malignancies); benign bony tumors; malignant bony tumors; and secondary metastatic tumors. Initial investigation for any mass starts with a complete 6ABAFigure 44-22. Paronychia. A. Fluctuance in the nail fold is the hallmark of this infection. B. The authors prefer to drain a paro-nychia using the bevel of an 18-gauge needle inserted between the nail fold and the nail plate at the location of maximal fluctuance.NondiagnosticFractureForeign bodyCellulitisadmit, IV Abxserial exam..."
+        },
+        {
+          "id": 24821,
+          "score": 0.4516,
+          "snippet": "Disorders PART 2 Cardinal Manifestations and Presentation of Diseases some infections, most often th...",
+          "full_text": "Disorders PART 2 Cardinal Manifestations and Presentation of Diseases some infections, most often those inappropriately treated with midto high-potency topical glucocorticoids. Involvement of the groin (tinea cruris) is more common in males than in females. It presents as a scaling, erythematous eruption sparing the scrotum. Infection of the foot (tinea pedis) is the most common dermatophyte infection and is often chronic; it is characterized by variable erythema, edema, scaling, pruritus, and o..."
         }
       ]
     }

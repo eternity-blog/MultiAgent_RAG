@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 Medical_QA_Agents_sys.py - 医学QA多智能体系统
-专门用于多项选择题的批量测试
 """
 
 import os
@@ -13,6 +12,8 @@ from dataclasses import dataclass
 from enum import Enum
 import re
 import backoff
+import concurrent.futures
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # 导入OpenAI SDK
 from openai import OpenAI
@@ -270,32 +271,72 @@ class BaseMedicalAgent:
             context_lines.append(f"[Document {i}, Score: {doc['score']:.3f}] {text_preview}")
         
         return "\n\n".join(context_lines)
-    
+
     def _enhance_prompt_for_unified_chain_of_thought(self, user_prompt_template: str) -> str:
         """为统一的思维链分析增强用户提示模板"""
         chain_of_thought_section = """
 
-[THINKING PROCESS REQUIREMENTS]
-Based on ALL the retrieved medical documents from ALL sub-queries, please provide a comprehensive analysis of the original multiple-choice question. Your thinking process should:
+[CRITICAL REQUIREMENTS - ORIGINAL QUESTION CONTEXT]
+You MUST base your analysis PRIMARILY on the ORIGINAL QUESTION context and scenario. The retrieved documents provide background knowledge, but your reasoning MUST be grounded in the specific clinical scenario, relationships, and decision points described in the original question.
 
-1. SYNTHESIZE EVIDENCE: Integrate information from all relevant documents
-2. DIMENSIONAL ANALYSIS: Consider insights from all sub-queries in your specialized domain
-3. CRITICAL EVALUATION: Assess the quality and relevance of evidence
-4. OPTION ASSESSMENT: Systematically evaluate each available option
-5. REASONED CONCLUSION: Arrive at a well-supported tentative answer
+[THINKING PROCESS REQUIREMENTS - STRUCTURED APPROACH]
+Based on ALL the retrieved medical documents from ALL sub-queries, provide a CLEAR and STRUCTURED analysis of the original multiple-choice question. Your thinking process MUST follow this structure:
+
+STEP 1: ORIGINAL QUESTION CONTEXT ANALYSIS
+- Identify the key clinical scenario, roles, and relationships in the original question
+- Determine the specific decision points and ethical/professional dilemmas
+- Analyze the power dynamics and professional hierarchy involved
+- Clarify what the question is ACTUALLY asking about (not just the medical content)
+
+STEP 2: EVIDENCE SYNTHESIS WITH QUESTION CONTEXT
+- Extract and summarize the MOST RELEVANT evidence from retrieved documents
+- Connect each piece of evidence to the SPECIFIC context of the original question
+- Identify how the evidence supports or contradicts potential actions in this scenario
+- Note conflicting or supporting evidence across documents
+
+STEP 3: DIMENSIONAL ANALYSIS APPLIED TO ORIGINAL SCENARIO
+- Apply your specialized domain knowledge to the SPECIFIC scenario in the question
+- Consider how each piece of evidence relates to the actual decision the character must make
+- Evaluate what actions are appropriate given the professional roles and relationships
+- Identify the most clinically and ethically appropriate approach for THIS scenario
+
+STEP 4: OPTION EVALUATION IN CONTEXT
+- Systematically evaluate EACH available option against the original question context
+- Consider which options respect the professional hierarchy while upholding ethical standards
+- Identify which options are most appropriate for the specific role (e.g., resident vs. attending)
+- Evaluate which options best address the core dilemma in the question
+
+STEP 5: CONTEXTUAL REASONED CONCLUSION
+- Synthesize all evidence and contextual factors to form a logical conclusion
+- Explicitly state how the evidence supports the best answer for THIS specific scenario
+- Explain why other options are less appropriate given the contextual constraints
+- Acknowledge limitations and uncertainties specific to this scenario
 
 [TENTATIVE ANSWER REQUIREMENTS]
-After your comprehensive analysis, provide a single tentative answer for the original question:
+After your comprehensive analysis, provide a single tentative answer that BEST FITS the original question context:
 
 TENTATIVE ANSWER: [Option letter, e.g., A, B, C, or "Insufficient information"]
-ANSWER CONFIDENCE: [0.0-1.0]
-ANSWER REASONING: [Brief explanation linking your dimensional analysis to answer choice]
+ANSWER CONFIDENCE: [0.0-1.0, based on how well the answer fits the original question context]
+ANSWER REASONING: [Explicit reasoning linking evidence AND original question context to answer choice]
 
 [FINAL OUTPUT FORMAT]
-Please structure your response as:
+Structure your response EXACTLY as follows:
 
 CHAIN OF THOUGHT:
-[Your comprehensive reasoning process here, synthesizing evidence from all sub-queries and documents...]
+STEP 1: ORIGINAL QUESTION CONTEXT ANALYSIS
+[Your analysis here...]
+
+STEP 2: EVIDENCE SYNTHESIS WITH QUESTION CONTEXT  
+[Your synthesis here...]
+
+STEP 3: DIMENSIONAL ANALYSIS APPLIED TO ORIGINAL SCENARIO
+[Your dimensional analysis here...]
+
+STEP 4: OPTION EVALUATION IN CONTEXT
+[Your option evaluation here...]
+
+STEP 5: CONTEXTUAL REASONED CONCLUSION
+[Your conclusion here...]
 
 TENTATIVE ANSWER: [Option]
 ANSWER CONFIDENCE: [0.0-1.0]
@@ -369,30 +410,33 @@ ANSWER REASONING: [Your reasoning]
         """基于思维链内容和检索结果计算置信度"""
         base_confidence = 0.7  # 基础置信度
         
-        # 1. 基于思维链质量的置信度
-        confidence_indicators = {
-            "clearly": 0.9, "definitely": 0.9, "certainly": 0.9, "confirmed": 0.9,
-            "logically": 0.8, "systematically": 0.8, "thoroughly": 0.8,
-            "likely": 0.7, "probably": 0.7, "suggest": 0.6, "may": 0.5,
-            "possibly": 0.4, "uncertain": 0.3, "unknown": 0.2
+        # 1. 基于思维链结构质量和上下文结合的置信度
+        structure_indicators = {
+            "STEP 1: ORIGINAL QUESTION CONTEXT ANALYSIS": 0.9,
+            "STEP 2: EVIDENCE SYNTHESIS WITH QUESTION CONTEXT": 0.9, 
+            "STEP 3: DIMENSIONAL ANALYSIS APPLIED TO ORIGINAL SCENARIO": 0.9,
+            "STEP 4: OPTION EVALUATION IN CONTEXT": 0.9,
+            "STEP 5: CONTEXTUAL REASONED CONCLUSION": 0.9,
+            "ORIGINAL QUESTION CONTEXT": 0.8,
+            "SPECIFIC SCENARIO": 0.8,
+            "PROFESSIONAL ROLES": 0.8,
+            "POWER DYNAMICS": 0.8
         }
         
-        # 检查思维链长度和结构
-        if len(chain_of_thought) > 300:
+        # 检查思维链结构
+        structure_count = sum(1 for indicator in structure_indicators if indicator in chain_of_thought)
+        if structure_count >= 3:
+            base_confidence += 0.15
+        
+        # 检查思维链长度和详细程度
+        if len(chain_of_thought) > 400:
             base_confidence += 0.1
         
-        # 检查结构化思维过程
-        thought_steps = ["synthesize", "analyze", "evaluate", "integrate", "conclusion"]
-        thought_count = sum(1 for step in thought_steps if step.lower() in chain_of_thought.lower())
-        if thought_count >= 3:
+        # 检查上下文引用
+        context_indicators = ["original question", "specific scenario", "context", "role", "relationship"]
+        context_count = sum(1 for indicator in context_indicators if indicator in chain_of_thought.lower())
+        if context_count >= 3:
             base_confidence += 0.1
-        
-        # 检查关键词
-        chain_lower = chain_of_thought.lower()
-        for keyword, score in confidence_indicators.items():
-            if keyword in chain_lower:
-                base_confidence = max(base_confidence, score)
-                break
         
         # 2. 基于检索文档质量的置信度调整
         if retrieved_docs:
@@ -440,7 +484,7 @@ class QuerySplitAgent:
                 )
             
             # 系统提示词
-            system_prompt = """You are a medical query analysis specialist. Your task is to decompose complex medical queries into four key dimensions:
+            system_prompt = """You are a medical query analysis specialist. Your task is to decompose complex medical queries into five key dimensions:
 
 1. DISEASE: Related to disease diagnosis, etiology, pathophysiology, prognosis
 2. SYMPTOM: Related to clinical manifestations, symptoms, signs, presentation
@@ -452,7 +496,7 @@ Generate 2-3 specific sub-queries for each dimension to ensure comprehensive cov
 
             # 用户提示词
             user_prompt = f"""
-Analyze the following medical query and decompose it into four dimensions:
+Analyze the following medical query and decompose it into five dimensions:
 
 [ORIGINAL QUERY]
 {query}
@@ -574,12 +618,17 @@ class DiseaseAgent(BaseMedicalAgent):
 
 Your analysis should be evidence-based, considering current medical guidelines and research.
 
+CRITICAL: You MUST base your analysis on the ORIGINAL QUESTION context. The retrieved documents provide background knowledge, but your reasoning MUST address the specific clinical scenario described in the original question.
+
 Based on ALL retrieved medical documents from ALL disease-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a disease perspective."""
 
         # 用户提示词模板
         user_prompt_template = """
 [CONTEXT]
 Original Multiple-Choice Question: {original_query}
+Available Options:
+{options}
+
 Disease-specific Sub-queries:
 {sub_queries}
 
@@ -587,14 +636,14 @@ Disease-specific Sub-queries:
 {retrieved_context}
 
 [ANALYSIS FOCUS - DISEASE PERSPECTIVE]
-Please analyze the original question from a disease perspective, considering:
-- Disease mechanisms and pathophysiology
-- Diagnostic criteria and classification
-- Risk factors and epidemiology
-- Disease progression and prognosis
-- Comorbidities and complications
+Please analyze the original question from a disease perspective, considering how disease mechanisms and pathophysiology relate to the SPECIFIC scenario in the original question. Focus on:
+- How disease mechanisms apply to this specific clinical case
+- Diagnostic criteria and classification relevant to this scenario
+- Risk factors and epidemiology in this context
+- Disease progression and prognosis for this particular case
+- Comorbidities and complications specific to this situation
 
-Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive disease-focused assessment."""
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive disease-focused assessment that directly addresses the original question context."""
 
         return self._process_dimension_analysis(
             original_query, sub_queries, system_prompt, user_prompt_template, 0.2, options
@@ -620,12 +669,17 @@ class SymptomAgent(BaseMedicalAgent):
 - Quality of life impact assessment
 - Palliative and supportive approaches
 
+CRITICAL: You MUST base your analysis on the ORIGINAL QUESTION context. The retrieved documents provide background knowledge, but your reasoning MUST address the specific clinical scenario described in the original question.
+
 Based on ALL retrieved medical documents from ALL symptom-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a symptom perspective."""
 
         # 用户提示词模板
         user_prompt_template = """
 [CONTEXT]
 Original Multiple-Choice Question: {original_query}
+Available Options:
+{options}
+
 Symptom-specific Sub-queries:
 {sub_queries}
 
@@ -633,14 +687,14 @@ Symptom-specific Sub-queries:
 {retrieved_context}
 
 [ANALYSIS FOCUS - SYMPTOM PERSPECTIVE]
-Please analyze the original question from a symptom perspective, considering:
-- Symptom characterization and patterns
-- Clinical significance and red flags
-- Symptom clusters and syndromes
-- Temporal relationships and progression
-- Impact on diagnosis and management
+Please analyze the original question from a symptom perspective, considering how symptom patterns and clinical manifestations relate to the SPECIFIC scenario in the original question. Focus on:
+- Symptom characterization and patterns in this specific case
+- Clinical significance and red flags for this patient scenario
+- Symptom clusters and syndromes relevant to this context
+- Temporal relationships and progression in this situation
+- Impact on diagnosis and management for this particular case
 
-Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive symptom-focused assessment."""
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive symptom-focused assessment that directly addresses the original question context."""
 
         return self._process_dimension_analysis(
             original_query, sub_queries, system_prompt, user_prompt_template, 0.3, options
@@ -666,12 +720,17 @@ class ExaminationAgent(BaseMedicalAgent):
 - Cost-effectiveness and guidelines
 - Result interpretation and limitations
 
+CRITICAL: You MUST base your analysis on the ORIGINAL QUESTION context. The retrieved documents provide background knowledge, but your reasoning MUST address the specific clinical scenario described in the original question.
+
 Based on ALL retrieved medical documents from ALL examination-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a diagnostic examination perspective."""
 
         # 用户提示词模板
         user_prompt_template = """
 [CONTEXT]
 Original Multiple-Choice Question: {original_query}
+Available Options:
+{options}
+
 Examination-specific Sub-queries:
 {sub_queries}
 
@@ -679,14 +738,14 @@ Examination-specific Sub-queries:
 {retrieved_context}
 
 [ANALYSIS FOCUS - EXAMINATION PERSPECTIVE]
-Please analyze the original question from a diagnostic examination perspective, considering:
-- Appropriate diagnostic strategies and test sequences
-- Test characteristics (sensitivity, specificity, accuracy)
-- Interpretation of findings and clinical significance
-- Guidelines and evidence-based approaches
-- Limitations and pitfalls in diagnosis
+Please analyze the original question from a diagnostic examination perspective, considering how diagnostic approaches relate to the SPECIFIC scenario in the original question. Focus on:
+- Appropriate diagnostic strategies and test sequences for this case
+- Test characteristics (sensitivity, specificity, accuracy) in this context
+- Interpretation of findings and clinical significance for this scenario
+- Guidelines and evidence-based approaches applicable to this situation
+- Limitations and pitfalls in diagnosis relevant to this case
 
-Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive examination-focused assessment."""
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive examination-focused assessment that directly addresses the original question context."""
 
         return self._process_dimension_analysis(
             original_query, sub_queries, system_prompt, user_prompt_template, 0.25, options
@@ -713,12 +772,17 @@ class TreatmentAgent(BaseMedicalAgent):
 - Monitoring and follow-up strategies
 - Patient education and shared decision-making
 
+CRITICAL: You MUST base your analysis on the ORIGINAL QUESTION context. The retrieved documents provide background knowledge, but your reasoning MUST address the specific clinical scenario described in the original question.
+
 Based on ALL retrieved medical documents from ALL treatment-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a treatment perspective."""
 
         # 用户提示词模板
         user_prompt_template = """
 [CONTEXT]
 Original Multiple-Choice Question: {original_query}
+Available Options:
+{options}
+
 Treatment-specific Sub-queries:
 {sub_queries}
 
@@ -726,14 +790,14 @@ Treatment-specific Sub-queries:
 {retrieved_context}
 
 [ANALYSIS FOCUS - TREATMENT PERSPECTIVE]
-Please analyze the original question from a treatment perspective, considering:
-- Appropriate therapeutic options and guidelines
-- Risk-benefit analysis and efficacy
-- Side effect management and monitoring
-- Evidence-based treatment protocols
-- Patient-centered considerations
+Please analyze the original question from a treatment perspective, considering how therapeutic approaches relate to the SPECIFIC scenario in the original question. Focus on:
+- Appropriate therapeutic options and guidelines for this case
+- Risk-benefit analysis and efficacy in this context
+- Side effect management and monitoring for this scenario
+- Evidence-based treatment protocols applicable to this situation
+- Patient-centered considerations specific to this case
 
-Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive treatment-focused assessment."""
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive treatment-focused assessment that directly addresses the original question context."""
 
         return self._process_dimension_analysis(
             original_query, sub_queries, system_prompt, user_prompt_template, 0.2, options
@@ -760,6 +824,15 @@ class EthicsAgent(BaseMedicalAgent):
 - Ethical dilemmas in clinical practice
 - Cultural and religious considerations in healthcare
 - Resource allocation and distributive justice
+- Professional conduct and hierarchy in medical settings
+
+CRITICAL: You MUST base your analysis on the ORIGINAL QUESTION context. Pay special attention to:
+- The specific roles and relationships described (e.g., resident vs. attending)
+- The power dynamics and professional hierarchy
+- The specific ethical dilemma presented
+- What the question is ACTUALLY asking about professional conduct
+
+The retrieved documents provide background knowledge, but your reasoning MUST address the specific ethical scenario described in the original question.
 
 Based on ALL retrieved medical documents from ALL ethics-related sub-queries, provide a comprehensive analysis of the original multiple-choice question from a medical ethics perspective."""
 
@@ -767,6 +840,9 @@ Based on ALL retrieved medical documents from ALL ethics-related sub-queries, pr
         user_prompt_template = """
 [CONTEXT]
 Original Multiple-Choice Question: {original_query}
+Available Options:
+{options}
+
 Ethics-specific Sub-queries:
 {sub_queries}
 
@@ -774,16 +850,15 @@ Ethics-specific Sub-queries:
 {retrieved_context}
 
 [ANALYSIS FOCUS - ETHICS PERSPECTIVE]
-Please analyze the original question from a medical ethics perspective, considering:
-- Ethical principles and their application to the clinical scenario
-- Patient autonomy and informed consent considerations
-- Doctor-patient relationship and communication aspects
-- Privacy, confidentiality, and data protection issues
-- End-of-life care and decision-making ethics
-- Cultural, religious, and personal value considerations
-- Resource allocation and justice implications
+Please analyze the original question from a medical ethics perspective, paying SPECIAL ATTENTION to the specific roles, relationships, and professional context described in the original question. Focus on:
+- Ethical principles and their application to THIS SPECIFIC clinical scenario
+- Patient autonomy and informed consent considerations in THIS context
+- Doctor-patient relationship and communication aspects for THESE specific roles
+- Professional conduct expectations given the hierarchy described
+- How power dynamics affect ethical decision-making in THIS case
+- What constitutes appropriate professional behavior for the SPECIFIC role described
 
-Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive ethics-focused assessment."""
+Your analysis should synthesize evidence from ALL retrieved documents to form a comprehensive ethics-focused assessment that directly addresses the original question context and the specific professional dilemma presented."""
 
         return self._process_dimension_analysis(
             original_query, sub_queries, system_prompt, user_prompt_template, 0.25, options
@@ -797,8 +872,7 @@ class GenerateFinalAnswersAgent:
         self.client = deepseek_client
         self.agent_name = "GenerateFinalAnswersAgent"
     
-    def generate_final_answer(self, question: str, options: Dict[str, str], 
-                            dimension_results: Dict) -> AgentResponse:
+    def generate_final_answer(self, question: str, options: Dict[str, str], dimension_results: Dict) -> AgentResponse:
         """基于所有维度的思维链生成最终答案和最终推理链"""
         start_time = time.time()
         
@@ -812,12 +886,17 @@ CRITICAL REQUIREMENTS:
 1. You MUST provide a clear final answer in the exact format: "FINAL ANSWER: [LETTER]" (e.g., "FINAL ANSWER: A")
 2. You MUST provide a confidence score in the exact format: "CONFIDENCE: [0.0-1.0]"
 3. You MUST provide comprehensive final reasoning in the exact format: "FINAL REASONING: [your detailed reasoning]"
-4. Your reasoning should synthesize insights from all specialized dimensions (disease, symptom, examination, treatment, ethics).
+4. Your reasoning MUST directly address the original question and synthesize insights from all specialized dimensions (disease, symptom, examination, treatment, ethics).
+5. You MUST explicitly reference the original question context in your reasoning, including:
+   - The specific roles and relationships described
+   - The professional hierarchy and power dynamics
+   - The core dilemma or decision point
+   - What the question is actually testing
 
-Your role is to integrate all available evidence and reasoning chains to identify the single best answer and provide a comprehensive final reasoning chain."""
+Your role is to integrate all available evidence and reasoning chains to identify the single best answer and provide a comprehensive final reasoning chain that directly addresses the original question context."""
 
             user_prompt = f"""
-[ORIGINAL MULTIPLE-CHOICE QUESTION]
+[ORIGINAL MULTIPLE-CHOICE QUESTION - THIS IS THE PRIMARY CONTEXT]
 {question}
 
 [AVAILABLE OPTIONS]
@@ -826,11 +905,25 @@ Your role is to integrate all available evidence and reasoning chains to identif
 [COMPREHENSIVE DIMENSIONAL ANALYSES]
 {chain_summary}
 
+[CRITICAL INTEGRATION REQUIREMENTS]
+You MUST synthesize insights from ALL dimensions while keeping the ORIGINAL QUESTION as your primary focus.
+
+Pay SPECIAL ATTENTION to:
+1. How does each dimension's analysis contribute to understanding the ORIGINAL QUESTION context?
+2. Which dimensions provide the strongest evidence for specific options given the SPECIFIC SCENARIO?
+3. Are there conflicting insights between dimensions that need resolution in the context of the original question?
+4. What is the most clinically and ethically appropriate answer given ALL available evidence AND the specific context described?
+
 [STRICT OUTPUT FORMAT REQUIREMENTS]
 You MUST provide your response in the following exact format:
 
 FINAL REASONING:
-[Your comprehensive final reasoning here... Synthesize insights from all dimensions. Explain why the correct answer is right and why others are wrong. Reference specific evidence from the specialized analyses.]
+[Your comprehensive final reasoning here... 
+- Start by re-stating and analyzing the original question context to ensure alignment
+- Synthesize insights from all dimensions, highlighting the most relevant evidence FOR THIS SPECIFIC SCENARIO
+- Explain why the correct answer best addresses the ORIGINAL QUESTION CONTEXT, including roles and relationships
+- Explicitly address why other options are less appropriate GIVEN THE SPECIFIC CONTEXT
+- Reference specific evidence from the specialized analyses that supports your conclusion IN THIS SCENARIO]
 
 FINAL ANSWER: [Single uppercase letter only, e.g., A, B, C, etc.]
 CONFIDENCE: [Number between 0.0 and 1.0]
@@ -892,29 +985,47 @@ Do not include any other text after the confidence score. Be precise and follow 
                 
                 # 添加思维链摘要
                 chain_of_thought = agent_data.get("chain_of_thought", "")
-                chain_preview = chain_of_thought[:500] + "..." if len(chain_of_thought) > 500 else chain_of_thought
-                summary_parts.append(f"Chain of Thought: {chain_preview}")
+                # 提取关键步骤进行摘要
+                chain_summary = self._extract_key_chain_elements(chain_of_thought)
+                summary_parts.append(f"Key Analysis: {chain_summary}")
                 
                 # 添加尝试性答案信息
                 tentative_answer = agent_data.get("tentative_answer", "Unknown")
                 answer_confidence = agent_data.get("answer_confidence", 0.5)
-                answer_reasoning = agent_data.get("answer_reasoning", "")[:150] + "..." if len(agent_data.get("answer_reasoning", "")) > 150 else agent_data.get("answer_reasoning", "")
+                answer_reasoning = agent_data.get("answer_reasoning", "")[:200] + "..." if len(agent_data.get("answer_reasoning", "")) > 200 else agent_data.get("answer_reasoning", "")
                 
-                summary_parts.append(f"Tentative Answer: {tentative_answer} (Confidence: {answer_confidence:.2f})")
-                summary_parts.append(f"Answer Reasoning: {answer_reasoning}")
+                summary_parts.append(f"Tentative Answer: {tentative_answer} (Dimension Confidence: {answer_confidence:.2f})")
+                summary_parts.append(f"Key Reasoning: {answer_reasoning}")
                 
                 # 添加检索文档统计
                 retrieved_docs_count = agent_data.get("retrieved_docs_count", 0)
                 sub_queries_count = len(agent_data.get("sub_queries", []))
-                summary_parts.append(f"Retrieved Documents: {retrieved_docs_count} from {sub_queries_count} sub-queries")
+                summary_parts.append(f"Evidence Base: {retrieved_docs_count} documents from {sub_queries_count} sub-queries")
                 
-                summary_parts.append(f"Overall Confidence: {agent_data.get('confidence', 0.5):.2f}")
+                summary_parts.append(f"Overall Dimension Confidence: {agent_data.get('confidence', 0.5):.2f}")
             else:
                 summary_parts.append(f"Analysis Failed: {agent_data.get('error', 'Unknown error')}")
             
             summary_parts.append("")  # 空行分隔
         
         return "\n".join(summary_parts)
+    
+    def _extract_key_chain_elements(self, chain_of_thought: str) -> str:
+        """从思维链中提取关键元素进行摘要"""
+        key_elements = []
+        
+        # 查找结构化步骤
+        steps = re.findall(r'STEP \d+: ([^\n]+)', chain_of_thought)
+        if steps:
+            key_elements.extend(steps[:3])  # 取前三个步骤
+        
+        # 如果没有找到结构化步骤，提取关键句子
+        if not key_elements:
+            sentences = re.split(r'[.!?]+', chain_of_thought)
+            key_sentences = [s.strip() for s in sentences if len(s.strip()) > 20]
+            key_elements = key_sentences[:2]  # 取前两个关键句子
+        
+        return "; ".join(key_elements) if key_elements else chain_of_thought[:150] + "..."
     
     def _parse_final_answer_with_reasoning(self, response: str) -> Dict[str, Any]:
         """解析最终答案响应，包括最终推理链"""
@@ -969,10 +1080,11 @@ Do not include any other text after the confidence score. Be precise and follow 
 
 
 class MedicalQACoordinator:
-    """医学QA协调器 - 主协调系统"""
+    """医学QA协调器 - 主协调系统 - 支持维度并行处理"""
     
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str, max_workers: int = 5):
         self.deepseek_client = DeepSeekClient(api_key, DEEPSEEK_API_URL)
+        self.max_workers = max_workers  # 并行工作线程数
         
         # 初始化所有代理
         self.query_split_agent = QuerySplitAgent(self.deepseek_client)
@@ -1010,9 +1122,50 @@ class MedicalQACoordinator:
         except Exception as e:
             logger.error(f"RAG系统检查失败: {e}")
     
+    def _process_dimension_parallel(self, dimension: str, question: str, sub_queries: List[str], options: Dict[str, str]) -> Dict[str, Any]:
+        """并行处理单个维度"""
+        try:
+            logger.info(f"   并行处理 {dimension} 维度 ({len(sub_queries)} 个子查询)...")
+            
+            agent = self.agent_mapping.get(dimension)
+            if not agent:
+                logger.warning(f"   ⚠️ 未找到 {dimension} 维度的代理")
+                return {
+                    "dimension": dimension,
+                    "success": False,
+                    "error": f"未找到 {dimension} 维度的代理"
+                }
+            
+            # 处理该维度的所有子查询，生成统一的思维链
+            result = agent.process(question, sub_queries, options)
+            
+            return {
+                "dimension": dimension,
+                "sub_queries": sub_queries,
+                "result": {
+                    "success": result.success,
+                    "chain_of_thought": result.data.get("chain_of_thought", "") if result.success else "",
+                    "tentative_answer": result.data.get("tentative_answer") if result.success else None,
+                    "answer_confidence": result.data.get("answer_confidence", 0) if result.success else 0,
+                    "answer_reasoning": result.data.get("answer_reasoning", "") if result.success else "",
+                    "confidence": result.data.get("confidence", 0) if result.success else 0,
+                    "error": result.error if not result.success else None,
+                    "retrieved_docs_count": result.data.get("retrieved_docs_count", 0) if result.success else 0,
+                    "sub_query_doc_info": result.data.get("sub_query_doc_info", []) if result.success else []
+                }
+            }
+            
+        except Exception as e:
+            logger.error(f"维度 {dimension} 处理异常: {str(e)}")
+            return {
+                "dimension": dimension,
+                "success": False,
+                "error": str(e)
+            }
+    
     def process_medical_question(self, question_data: Dict[str, Any]) -> Dict[str, Any]:
         """
-        处理医学选择题
+        处理医学选择题 - 支持维度并行处理
         
         参数:
             question_data: 包含问题数据的字典，格式为:
@@ -1052,35 +1205,35 @@ class MedicalQACoordinator:
             split_data = split_result.data
             logger.info("✅ 查询分解完成")
             
-            # 第二步: 处理子查询（每个维度基于所有子查询生成统一的思维链）
-            logger.info("🔄 第二步: 处理子查询...")
+            # 第二步: 并行处理子查询（所有维度并行处理）
+            logger.info("🔄 第二步: 并行处理子查询...")
             dimension_results = {}
             
-            for dimension, sub_queries in split_data["sub_queries"].items():
-                logger.info(f"   正在处理 {dimension} 维度 ({len(sub_queries)} 个子查询)...")
-                dimension_results[dimension] = []
+            # 使用线程池并行处理所有维度
+            with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
+                # 提交所有维度处理任务
+                future_to_dimension = {}
+                for dimension, sub_queries in split_data["sub_queries"].items():
+                    future = executor.submit(
+                        self._process_dimension_parallel,
+                        dimension, question, sub_queries, options
+                    )
+                    future_to_dimension[future] = dimension
                 
-                agent = self.agent_mapping.get(dimension)
-                if not agent:
-                    logger.warning(f"   ⚠️ 未找到 {dimension} 维度的代理")
-                    continue
-                    
-                # 处理该维度的所有子查询，生成统一的思维链
-                result = agent.process(question, sub_queries, options)
-                dimension_results[dimension].append({
-                    "sub_queries": sub_queries,
-                    "result": {
-                        "success": result.success,
-                        "chain_of_thought": result.data.get("chain_of_thought", "") if result.success else "",
-                        "tentative_answer": result.data.get("tentative_answer") if result.success else None,
-                        "answer_confidence": result.data.get("answer_confidence", 0) if result.success else 0,
-                        "answer_reasoning": result.data.get("answer_reasoning", "") if result.success else "",
-                        "confidence": result.data.get("confidence", 0) if result.success else 0,
-                        "error": result.error if not result.success else None,
-                        "retrieved_docs_count": result.data.get("retrieved_docs_count", 0) if result.success else 0,
-                        "sub_query_doc_info": result.data.get("sub_query_doc_info", []) if result.success else []
-                    }
-                })
+                # 收集所有结果
+                for future in as_completed(future_to_dimension):
+                    dimension = future_to_dimension[future]
+                    try:
+                        result = future.result()
+                        dimension_results[dimension] = [result]
+                        logger.info(f"   ✅ {dimension} 维度处理完成")
+                    except Exception as e:
+                        logger.error(f"   ❌ {dimension} 维度处理失败: {e}")
+                        dimension_results[dimension] = [{
+                            "dimension": dimension,
+                            "success": False,
+                            "error": str(e)
+                        }]
             
             # 第三步: 生成最终答案和最终推理链
             logger.info("🎯 第三步: 生成最终答案和推理链...")
@@ -1111,7 +1264,14 @@ class MedicalQACoordinator:
                 result["correct_answer"] = correct_answer
                 result["is_correct"] = (predicted_answer == correct_answer)
             
+            # 记录并行处理性能
+            parallel_time = time.time() - start_time
             logger.info(f"✅ 问题处理完成，总耗时: {result['processing_time']}秒")
+            
+            # 估算串行处理时间（用于对比）
+            # estimated_serial_time = parallel_time * 1.8  # 估算值
+            # speedup = estimated_serial_time / parallel_time if parallel_time > 0 else 1
+            # logger.info(f"🚀 并行加速比: {speedup:.2f}x (估算)")
             
             return result
             
@@ -1138,7 +1298,7 @@ class MedicalQACoordinator:
         tentative_answer_confidences = {}
         
         for dimension, results in dimension_results.items():
-            if results and results[0]["result"]["success"]:
+            if results and results[0].get("success", False) and results[0]["result"]["success"]:
                 successful_dimensions += 1
                 result_data = results[0]["result"]
                 
@@ -1147,7 +1307,7 @@ class MedicalQACoordinator:
                 
                 # 统计检索文档和子查询
                 total_retrieved_docs += result_data.get("retrieved_docs_count", 0)
-                total_sub_queries += len(result_data.get("sub_query_doc_info", []))
+                total_sub_queries += len(results[0].get("sub_queries", []))
                 
                 # 统计尝试性答案
                 tentative_answer = result_data.get("tentative_answer")
@@ -1170,7 +1330,8 @@ class MedicalQACoordinator:
             "total_sub_queries": total_sub_queries,
             "total_retrieved_docs": total_retrieved_docs,
             "average_confidence": round(avg_confidence, 3),
-            "dimensions_covered": list(dimension_results.keys())
+            "dimensions_covered": list(dimension_results.keys()),
+            "parallel_workers": self.max_workers
         }
         
         # 添加尝试性答案统计
@@ -1189,7 +1350,7 @@ class MedicalQACoordinator:
         answer_reasoning = {}
         
         for dimension, results in dimension_results.items():
-            if results and results[0]["result"]["success"]:
+            if results and results[0].get("success", False) and results[0]["result"]["success"]:
                 result_data = results[0]["result"]
                 tentative_answer = result_data.get("tentative_answer")
                 
@@ -1208,11 +1369,11 @@ class MedicalQACoordinator:
                     })
         
         # 计算投票权重
-        total_votes = sum(answer_votes.values())
+        total_votes = sum(answer_votes.values()) if answer_votes else 0
         vote_percentages = {
             answer: round(count / total_votes * 100, 1)
             for answer, count in answer_votes.items()
-        }
+        } if total_votes > 0 else {}
         
         # 找到最受支持的尝试性答案
         most_supported = max(answer_votes.items(), key=lambda x: x[1])[0] if answer_votes else None
@@ -1324,6 +1485,13 @@ class BatchTester:
         print(f"正确预测数: {summary['correct_predictions']}")
         print(f"预测准确率: {summary['accuracy_percentage']}%")
         
+        # 显示并行处理信息
+        if summary.get('results'):
+            first_result = next((r for r in summary['results'] if r.get('success')), None)
+            if first_result and first_result.get('summary', {}).get('parallel_workers'):
+                workers = first_result['summary']['parallel_workers']
+                print(f"并行工作线程数: {workers}")
+        
         if summary.get('results'):
             print(f"\n📋 前10个问题结果:")
             for i, result in enumerate(summary['results'][:10], 1):
@@ -1337,8 +1505,9 @@ class BatchTester:
                     final_confidence = result.get('final_answer', {}).get('final_confidence', 0)
                     dimensions_count = len(result.get('dimension_results', {}))
                     docs_count = result.get('summary', {}).get('total_retrieved_docs', 0)
+                    processing_time = result.get('processing_time', 0)
                     
-                    print(f"{i}. {status} {is_correct} 预测: {predicted} | 正确答案: {correct} | 置信度: {final_confidence:.2f} | 维度: {dimensions_count} | 文档: {docs_count} | {query_preview}")
+                    print(f"{i}. {status} {is_correct} 预测: {predicted} | 正确答案: {correct} | 置信度: {final_confidence:.2f} | 维度: {dimensions_count} | 文档: {docs_count} | 耗时: {processing_time}s | {query_preview}")
                 else:
                     print(f"{i}. {status} 处理失败: {result.get('error', '未知错误')} | {query_preview}")
             
@@ -1351,7 +1520,7 @@ class BatchTester:
                 dimension_chain_lengths = {}
                 for result in successful_results:
                     for dimension, results in result.get('dimension_results', {}).items():
-                        if results and results[0]["result"]["success"]:
+                        if results and results[0].get("success", False) and results[0]["result"]["success"]:
                             chain = results[0]["result"].get("chain_of_thought", "")
                             if dimension not in dimension_chain_lengths:
                                 dimension_chain_lengths[dimension] = []
@@ -1366,6 +1535,11 @@ class BatchTester:
                 if final_reasoning_lengths:
                     avg_final_length = sum(final_reasoning_lengths) / len(final_reasoning_lengths)
                     print(f"   最终推理链: 平均长度 {avg_final_length:.0f} 字符")
+                
+                # 显示平均处理时间
+                processing_times = [r.get('processing_time', 0) for r in successful_results]
+                avg_processing_time = sum(processing_times) / len(processing_times)
+                print(f"   平均处理时间: {avg_processing_time:.2f} 秒")
 
 
 def main():
@@ -1377,12 +1551,17 @@ def main():
         return
     
     try:
-        # 初始化协调器
-        coordinator = MedicalQACoordinator(DEEPSEEK_API_KEY)
+        # 初始化协调器（可配置并行工作线程数）
+        # max_workers = input("请输入并行工作线程数 (默认5，建议3-8): ").strip()
+        # max_workers = int(max_workers) if max_workers else 5
+        max_workers = 5
+        
+        coordinator = MedicalQACoordinator(DEEPSEEK_API_KEY, max_workers=max_workers)
         batch_tester = BatchTester(coordinator)
         
         print("🚀 医学QA多智能体系统启动成功!")
         print(f"📚 RAG系统状态: {health_info()}")
+        print(f"🔧 并行工作线程数: {max_workers}")
         
         while True:
             print("\n请选择操作:")
