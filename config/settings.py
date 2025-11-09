@@ -1,0 +1,34 @@
+# config/settings.py
+import os
+from dataclasses import dataclass
+from typing import Dict, Any
+
+@dataclass
+class DeepSeekConfig:
+    API_KEY: str = os.getenv("DEEPSEEK_API_KEY", "your-deepseek-api-key-here")
+    API_URL: str = "https://api.deepseek.com"
+    MODEL: str = "deepseek-chat"
+    MAX_TOKENS: int = 2048
+    TEMPERATURE: float = 0.3
+
+@dataclass
+class SystemConfig:
+    MAX_RETRIEVAL: int = 3
+    MAX_WORKERS: int = 5
+    MAX_RETRIES: int = 3
+    REQUEST_TIMEOUT: int = 30
+
+@dataclass
+class AgentConfig:
+    DISEASE_AGENT_TEMP: float = 0.2
+    SYMPTOM_AGENT_TEMP: float = 0.3
+    EXAMINATION_AGENT_TEMP: float = 0.25
+    TREATMENT_AGENT_TEMP: float = 0.2
+    ETHICS_AGENT_TEMP: float = 0.25
+    FINAL_ANSWER_TEMP: float = 0.1
+
+
+# 配置实例
+DEEPSEEK_CONFIG = DeepSeekConfig()
+SYSTEM_CONFIG = SystemConfig()
+AGENT_CONFIG = AgentConfig()
