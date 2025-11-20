@@ -4,7 +4,8 @@ import re
 import logging
 from typing import List, Dict, Optional, Any
 
-from .client import DeepSeekClient
+# from .client import DeepSeekClient
+from .local_client import BaseLLMClient
 from .models import AgentResponse, ErrorSeverity
 from config import SYSTEM_CONFIG
 from rag_retriever import retrieve
@@ -14,11 +15,19 @@ logger = logging.getLogger("BaseMedicalAgent")
 
 class BaseMedicalAgent:
     """基础医学代理类，提供通用功能"""
-    
+
+    """
     def __init__(self, deepseek_client: DeepSeekClient, agent_name: str, category: str):
         self.client = deepseek_client
         self.agent_name = agent_name
         self.category = category
+    """
+
+    def __init__(self, llm_client: BaseLLMClient, agent_name: str, category: str):
+        self.client = llm_client
+        self.agent_name = agent_name
+        self.category = category
+    
     
     def _process_dimension_analysis(self, original_query: str, sub_queries: List[str], system_prompt: str, user_prompt_template: str, temperature: float = 0.3, options: Dict[str, str] = None) -> AgentResponse:
         """处理维度分析：基于所有子查询的检索文档对原始问题生成统一的思维链和尝试性回答"""
