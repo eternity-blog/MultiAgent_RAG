@@ -4,16 +4,21 @@ import time
 import logging
 from typing import Dict, List, Any
 
-from core import DeepSeekClient, AgentResponse, ErrorSeverity
+# from core import DeepSeekClient, AgentResponse, ErrorSeverity
+from core import BaseLLMClient, AgentResponse, ErrorSeverity
 
 logger = logging.getLogger("QuerySplitAgent")
 
 
 class QuerySplitAgent:
     """查询分解代理 - 将医学查询分解为多个维度"""
-    
+    """
     def __init__(self, deepseek_client: DeepSeekClient):
         self.client = deepseek_client
+        self.agent_name = "QuerySplitAgent"
+    """
+    def __init__(self, llm_client: BaseLLMClient):
+        self.client = llm_client
         self.agent_name = "QuerySplitAgent"
     
     def split_query(self, query: str) -> AgentResponse:

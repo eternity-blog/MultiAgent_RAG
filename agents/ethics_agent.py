@@ -1,15 +1,19 @@
 # agents/ethics_agent.py
 from typing import List, Dict
 
-from core import BaseMedicalAgent, DeepSeekClient, AgentResponse
+# from core import BaseMedicalAgent, DeepSeekClient, AgentResponse
+from core import BaseMedicalAgent, BaseLLMClient, AgentResponse
 from config import AGENT_CONFIG
 
 
 class EthicsAgent(BaseMedicalAgent):
     """医学伦理分析代理"""
-    
+    """
     def __init__(self, deepseek_client: DeepSeekClient):
         super().__init__(deepseek_client, "EthicsAgent", "ethics")
+    """
+    def __init__(self, llm_client: BaseLLMClient):
+        super().__init__(llm_client, "EthicsAgent", "ethics")
     
     def process(self, original_query: str, sub_queries: List[str], options: Dict[str, str]) -> AgentResponse:
         """处理医学伦理相关子查询"""

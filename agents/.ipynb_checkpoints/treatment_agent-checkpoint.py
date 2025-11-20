@@ -1,15 +1,19 @@
 # agents/treatment_agent.py
 from typing import List, Dict
 
-from core import BaseMedicalAgent, DeepSeekClient, AgentResponse
+# from core import BaseMedicalAgent, DeepSeekClient, AgentResponse
+from core import BaseMedicalAgent, BaseLLMClient, AgentResponse
 from config import AGENT_CONFIG
 
 
 class TreatmentAgent(BaseMedicalAgent):
     """治疗分析代理"""
-    
+    """
     def __init__(self, deepseek_client: DeepSeekClient):
         super().__init__(deepseek_client, "TreatmentAgent", "treatment")
+    """
+    def __init__(self, llm_client: BaseLLMClient):
+        super().__init__(llm_client, "TreatmentAgent", "treatment")
     
     def process(self, original_query: str, sub_queries: List[str], options: Dict[str, str]) -> AgentResponse:
         """处理治疗相关子查询"""

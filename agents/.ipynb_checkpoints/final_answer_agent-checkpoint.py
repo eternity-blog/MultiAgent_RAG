@@ -4,7 +4,8 @@ import re
 import logging
 from typing import Dict, Any
 
-from core import BaseMedicalAgent, DeepSeekClient, AgentResponse, ErrorSeverity
+# from core import BaseMedicalAgent, DeepSeekClient, AgentResponse, ErrorSeverity
+from core import BaseMedicalAgent, BaseLLMClient, AgentResponse, ErrorSeverity
 from config import AGENT_CONFIG
 
 logger = logging.getLogger("GenerateFinalAnswersAgent")
@@ -12,9 +13,13 @@ logger = logging.getLogger("GenerateFinalAnswersAgent")
 
 class GenerateFinalAnswersAgent:
     """最终答案生成代理 - 综合所有维度的思维链生成最终答案"""
-    
+    """
     def __init__(self, deepseek_client: DeepSeekClient):
         self.client = deepseek_client
+        self.agent_name = "GenerateFinalAnswersAgent"
+    """
+    def __init__(self, llm_client: BaseLLMClient):
+        self.client = llm_client
         self.agent_name = "GenerateFinalAnswersAgent"
     
     def generate_final_answer(self, question: str, options: Dict[str, str], dimension_results: Dict) -> AgentResponse:

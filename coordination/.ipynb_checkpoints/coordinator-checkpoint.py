@@ -4,7 +4,8 @@ import logging
 from typing import Dict, List, Any
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from core import DeepSeekClient, AgentResponse
+# from core import DeepSeekClient, AgentResponse
+from core import LocalModelClient, AgentResponse
 from config import SYSTEM_CONFIG
 from agents import (
     QuerySplitAgent, DiseaseAgent, SymptomAgent, 
@@ -17,6 +18,7 @@ logger = logging.getLogger("MedicalQACoordinator")
 
 
 class MedicalQACoordinator:
+    """
     def __init__(self, api_key: str, max_workers: int = None):
         if max_workers is None:
             max_workers = SYSTEM_CONFIG.MAX_WORKERS
@@ -27,9 +29,23 @@ class MedicalQACoordinator:
         # 初始化所有代理
         self._initialize_agents()
         self._check_rag_system()
+    """
+
+    def __init__(self, max_workers: int = None):  # 移除api_key参数
+        if max_workers is None:
+            max_workers = SYSTEM_CONFIG.MAX_WORKERS
+            
+        # 使用本地模型客户端
+        self.local_client = LocalModelClient()
+        self.max_workers = max_workers
+        
+        # 初始化所有代理
+        self._initialize_agents()
+        self._check_rag_system()
 
     
     def _initialize_agents(self):
+        """
         self.query_split_agent = QuerySplitAgent(self.deepseek_client)
         self.disease_agent = DiseaseAgent(self.deepseek_client)
         self.symptom_agent = SymptomAgent(self.deepseek_client)
@@ -37,6 +53,15 @@ class MedicalQACoordinator:
         self.treatment_agent = TreatmentAgent(self.deepseek_client)
         self.ethics_agent = EthicsAgent(self.deepseek_client)
         self.final_answer_agent = GenerateFinalAnswersAgent(self.deepseek_client)
+        """
+        # 所有代理现在使用本地客户端
+        self.query_split_agent = QuerySplitAgent(self.local_client)  # 传入本地客户端
+        self.disease_agent = DiseaseAgent(self.local_client)
+        self.symptom_agent = SymptomAgent(self.local_client)
+        self.examination_agent = ExaminationAgent(self.local_client)
+        self.treatment_agent = TreatmentAgent(self.local_client)
+        self.ethics_agent = EthicsAgent(self.local_client)
+        self.final_answer_agent = GenerateFinalAnswersAgent(self.local_client)
         
         self.agent_mapping = {
             "disease": self.disease_agent,
