@@ -1,0 +1,21 @@
+# utils/__init__.py
+
+from .SubQueries_Generate_Prompts import DISEASE_PROMPT, SYMPTOM_PROMPT, EXAMINATION_PROMPT, TREATMENT_PROMPT, MECHANISM_PROMPT
+
+
+DIMENSION_PROMPTS = {
+    "disease": DISEASE_PROMPT,
+    "symptom": SYMPTOM_PROMPT,
+    "examination": EXAMINATION_PROMPT,
+    "treatment": TREATMENT_PROMPT,
+    "mechanism": MECHANISM_PROMPT
+}
+
+__all__ = [
+    'DIMENSION_PROMPTS',
+    'DISEASE_PROMPT',
+    'SYMPTOM_PROMPT',
+    'EXAMINATION_PROMPT',
+    'TREATMENT_PROMPT',
+    'MECHANISM_PROMPT'
+]

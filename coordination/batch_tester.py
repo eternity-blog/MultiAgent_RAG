@@ -13,6 +13,7 @@ logger = logging.getLogger("BatchTester")
 class BatchTester:
     def __init__(self, coordinator: MedicalQACoordinator):
         self.coordinator = coordinator
+
     
     def test_from_jsonl(self, file_path: str, max_questions: int = None) -> Dict[str, Any]:
         """从JSONL文件批量测试选择题"""
@@ -94,32 +95,45 @@ class BatchTester:
                 "accuracy": 0,
                 "error": str(e)
             }
+
     
     def print_detailed_report(self, summary: Dict):
-        """打印详细的测试报告"""
+        """打印详细的测试报告（兼容无子维度思维链的情况）"""
         print("\n" + "="*80)
         print("📊 批量测试结果详细报告")
         print("="*80)
-        
-        print(f"总问题数: {summary['total_questions']}")
-        print(f"成功处理数: {summary['successful_queries']}")
-        print(f"处理成功率: {summary['success_percentage']}%")
-        print(f"正确预测数: {summary['correct_predictions']}")
-        print(f"预测准确率: {summary['accuracy_percentage']}%")
-        
-        # 显示并行处理信息
-        if summary.get('results'):
-            first_result = next((r for r in summary['results'] if r.get('success')), None)
-            if first_result and first_result.get('summary', {}).get('parallel_workers'):
-                workers = first_result['summary']['parallel_workers']
-                print(f"并行工作线程数: {workers}")
-        
+
+        total_questions = summary.get('total_questions', 0)
+        successful_queries = summary.get('successful_queries', 0)
+        correct_predictions = summary.get('correct_predictions', 0)
+        success_percentage = summary.get('success_percentage', 0.0)
+        accuracy_percentage = summary.get('accuracy_percentage', 0.0)
+    
+        print(f"总问题数: {total_questions}")
+        print(f"成功处理数: {successful_queries}")
+        print(f"处理成功率: {success_percentage:.2f}%")
+        print(f"正确预测数: {correct_predictions}")
+        print(f"预测准确率: {accuracy_percentage:.2f}%")
+
+        # 显示维度选择信息（取第一个成功结果示例）
+        first_result = next((r for r in summary.get('results', []) if r.get('success')), None)
+        if first_result and first_result.get('navigation_analysis'):
+            nav_data = first_result['navigation_analysis']
+            selected_dims = nav_data.get('selected_dimensions', [])
+            print(f"平均选择维度数: {len(selected_dims)}")
+
+        # 并行线程数
+        if first_result and first_result.get('summary', {}).get('parallel_workers'):
+            workers = first_result['summary']['parallel_workers']
+            print(f"并行工作线程数: {workers}")
+
+        # 前10条问题简要结果
         if summary.get('results'):
             print(f"\n📋 前10个问题结果:")
             for i, result in enumerate(summary['results'][:10], 1):
                 status = "✅" if result.get('success', False) else "❌"
                 query_preview = result.get('question_data', {}).get('question', '')[:50] + "..."
-                
+
                 if result.get('success', False):
                     predicted = result.get('predicted_answer', 'N/A')
                     correct = result.get('correct_answer', 'N/A')
@@ -128,37 +142,26 @@ class BatchTester:
                     dimensions_count = len(result.get('dimension_results', {}))
                     docs_count = result.get('summary', {}).get('total_retrieved_docs', 0)
                     processing_time = result.get('processing_time', 0)
-                    
-                    print(f"{i}. {status} {is_correct} 预测: {predicted} | 正确答案: {correct} | 置信度: {final_confidence:.2f} | 维度: {dimensions_count} | 文档: {docs_count} | 耗时: {processing_time}s | {query_preview}")
+
+                    print(f"{i}. {status} {is_correct} 预测: {predicted} | 正确答案: {correct} "
+                          f"| 置信度: {final_confidence:.2f} | 维度: {dimensions_count} "
+                          f"| 文档: {docs_count} | 耗时: {processing_time}s | {query_preview}")
                 else:
                     print(f"{i}. {status} 处理失败: {result.get('error', '未知错误')} | {query_preview}")
-            
-            # 显示思维链统计
-            if summary['successful_queries'] > 0:
-                print(f"\n🧠 思维链分析:")
-                successful_results = [r for r in summary['results'] if r.get('success', False)]
-                
-                # 显示各维度思维链长度
-                dimension_chain_lengths = {}
-                for result in successful_results:
-                    for dimension, results in result.get('dimension_results', {}).items():
-                        if results and results[0].get("success", False) and results[0]["result"]["success"]:
-                            chain = results[0]["result"].get("chain_of_thought", "")
-                            if dimension not in dimension_chain_lengths:
-                                dimension_chain_lengths[dimension] = []
-                            dimension_chain_lengths[dimension].append(len(chain))
-                
-                for dimension, lengths in dimension_chain_lengths.items():
-                    avg_length = sum(lengths) / len(lengths)
-                    print(f"   {dimension}: 平均思维链长度 {avg_length:.0f} 字符")
-                
-                # 显示最终推理链长度
-                final_reasoning_lengths = [len(r.get('final_answer', {}).get('final_reasoning', '')) for r in successful_results if r.get('final_answer', {}).get('final_reasoning')]
-                if final_reasoning_lengths:
-                    avg_final_length = sum(final_reasoning_lengths) / len(final_reasoning_lengths)
-                    print(f"   最终推理链: 平均长度 {avg_final_length:.0f} 字符")
-                
-                # 显示平均处理时间
-                processing_times = [r.get('processing_time', 0) for r in successful_results]
-                avg_processing_time = sum(processing_times) / len(processing_times)
-                print(f"   平均处理时间: {avg_processing_time:.2f} 秒")
+
+        # 显示最终推理链长度和平均处理时间
+        if successful_queries > 0:
+            successful_results = [r for r in summary.get('results', []) if r.get('success', False)]
+
+            # 最终推理链长度统计
+            final_reasoning_lengths = [len(r.get('final_answer', {}).get('final_reasoning', '')) 
+                                       for r in successful_results 
+                                       if r.get('final_answer', {}).get('final_reasoning')]
+            if final_reasoning_lengths:
+                avg_final_length = sum(final_reasoning_lengths) / len(final_reasoning_lengths)
+                print(f"\n🧠 最终推理链平均长度: {avg_final_length:.0f} 字符")
+
+            # 平均处理时间
+            processing_times = [r.get('processing_time', 0) for r in successful_results]
+            avg_processing_time = sum(processing_times) / len(processing_times)
+            print(f"⏱ 平均处理时间: {avg_processing_time:.2f} 秒")

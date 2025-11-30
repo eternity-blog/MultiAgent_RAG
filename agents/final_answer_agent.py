@@ -1,8 +1,7 @@
-# agents/final_answer_agent.py
 import time
 import re
 import logging
-from typing import Dict, Any
+from typing import Dict, Any, List, Set
 
 # from core import BaseMedicalAgent, DeepSeekClient, AgentResponse, ErrorSeverity
 from core import BaseMedicalAgent, BaseLLMClient, AgentResponse, ErrorSeverity
@@ -12,92 +11,202 @@ logger = logging.getLogger("GenerateFinalAnswersAgent")
 
 
 class GenerateFinalAnswersAgent:
-    """最终答案生成代理 - 综合所有维度的思维链生成最终答案"""
-    """
-    def __init__(self, deepseek_client: DeepSeekClient):
-        self.client = deepseek_client
-        self.agent_name = "GenerateFinalAnswersAgent"
-    """
+
     def __init__(self, llm_client: BaseLLMClient):
         self.client = llm_client
         self.agent_name = "GenerateFinalAnswersAgent"
+
     
-    def generate_final_answer(self, question: str, options: Dict[str, str], dimension_results: Dict) -> AgentResponse:
-        """基于所有维度的思维链生成最终答案和最终推理链"""
-        start_time = time.time()
+    def _collect_and_merge_docs(self, dimension_results: Dict) -> List[Dict[str, Any]]:
+        """融合不同维度检索到的文档"""
+        all_docs = []
+        seen_ids: Set[str] = set()
+
+        for dim, results in dimension_results.items():
+            if not results or not isinstance(results, list):
+                continue
+
+            wrapper = results[0]
+            result_data = wrapper.get("result") or wrapper.get("data") or {}
+            if not result_data and wrapper.get("success") is True and wrapper.get("result") is None:
+                result_data = wrapper
+
+
+            deduped = result_data.get("deduped_sorted_docs") or result_data.get("deduped_docs") or result_data.get("dedupe_sorted_docs")
+            if isinstance(deduped, list) and deduped:
+                for d in deduped:
+                    doc_id = str(d.get("id", "") or d.get("doc_id", "") or "")
+                    if not doc_id:
+                        doc_id = ("snippet:" + (d.get("text") or "")[:80]).strip()
+                    if doc_id in seen_ids:
+                        continue
+                    seen_ids.add(doc_id)
+                    all_docs.append({
+                        "id": doc_id,
+                        "score": float(d.get("score", 0.0)),
+                        "source": d.get("source", "unknown"),
+                        "text": (d.get("text") or "")[:1000]
+                    })
+                continue
+
+
+            sub_q_info = result_data.get("sub_query_doc_info", []) or result_data.get("sub_queries_info", [])
+            if isinstance(sub_q_info, list):
+                for sq in sub_q_info:
+                    for d in sq.get("docs", []):
+                        doc_id = str(d.get("id", "") or "")
+                        if not doc_id:
+                            doc_id = ("snippet:" + (d.get("text") or "")[:80]).strip()
+                        if doc_id in seen_ids:
+                            continue
+                        seen_ids.add(doc_id)
+                        all_docs.append({
+                            "id": doc_id,
+                            "score": float(d.get("score", 0.0)),
+                            "source": d.get("source", "unknown"),
+                            "text": (d.get("text") or "")[:1000]
+                        })
+
+        
+        all_docs.sort(key=lambda x: x.get("score", 0.0), reverse=True)
+        return all_docs
+
+    
+    def _build_prompt(self, question: str, options: Dict[str, str], merged_docs: List[Dict[str, Any]]) -> Dict[str, str]:
+        system_prompt = """You are a clinical expert. Based on the provided evidence documents, answer the multiple-choice question.
+
+Please follow these instructions carefully:
+- Carefully analyze the information in the evidence documents.
+- If the evidence is insufficient, make the most reasonable judgment based on the available information.
+
+IMPORTANT:
+- Your response must consist of **two parts**:
+  1. **Reasoning**: A detailed thought process, explaining why this answer is selected.
+  2. **Answer**: A single uppercase letter (A, B, C, D, or E).
+
+- The reasoning and answer must be in the exact format provided above.
+- The answer must be a single uppercase letter (A, B, C, D, or E).
+"""
+
+        evidence_texts = []
+        if merged_docs:
+            for i, doc in enumerate(merged_docs[:10], 1):  # Limit to 10 documents
+                snippet = doc.get("text", "")[:500]  # Take the first 500 characters
+                evidence_texts.append(f"Document {i} [Relevance: {doc.get('score', 0):.3f}]: {snippet}")
+        
+        evidence_block = "\n".join(evidence_texts) if evidence_texts else "No relevant evidence documents."
+
+        options_text = "\n".join([f"{k}. {v}" for k, v in options.items()])
+
+        user_prompt = f"""Please answer the following clinical question:
+
+Question: {question}
+
+Options:
+{options_text}
+
+Relevant Evidence Documents:
+{evidence_block}
+
+Please provide your reasoning and answer based on the above evidence.
+
+[OUTPUT REQUIREMENTS]
+Provide output in strict JSON format ONLY, containing the following fields:
+{{
+    "Reasoning": "[Your detailed reasoning here]",
+    "Answer": "[A single uppercase letter: A, B, C, D, or E]"
+}}
+
+CRITICAL RULES:
+- Output ONLY the JSON object, with no additional text.
+"""
+        
+        return {"system": system_prompt, "user": user_prompt}
+
+    def _parse_response(self, response: str) -> Dict[str, Any]:
+        """Parse the LLM response, extracting reasoning and the final answer."""
+        parsed = {
+            "reasoning": None,
+            "answer": None,
+            "parse_success": False
+        }
         
         try:
-            # 构建综合思维链摘要
-            chain_summary = self._build_comprehensive_chain_summary(dimension_results)
+            # Method 1: Look for explicit answer labels
+            answer_patterns = [
+                r'Reasoning\s*[:：]\s*(.+?)(?=Answer|$)',  # Extract reasoning before "Answer"
+                r'Answer\s*[:：]\s*([A-E])',  # Explicit answer section
+                r'Final Answer\s*[:：]\s*([A-E])'  # Explicit final answer section
+            ]
             
-            system_prompt = """You are a senior medical expert tasked with synthesizing multiple specialized analyses to answer multiple-choice questions.
+            for pattern in answer_patterns:
+                match = re.search(pattern, response, re.IGNORECASE)
+                if match:
+                    parsed["answer"] = match.group(1).upper()
+                    parsed["parse_success"] = True
+                    break
+            
+            # Method 2: If no explicit answer, search for uppercase letters (A-E)
+            if not parsed["answer"]:
+                letter_matches = re.findall(r'\b([A-E])\b', response.upper())
+                if letter_matches:
+                    # Take the last found letter (typically the final answer)
+                    parsed["answer"] = letter_matches[-1]
+                    parsed["parse_success"] = True
+                    logger.info(f"Answer found via loose matching: {parsed['answer']}")
+            
+            # Extract reasoning part (if any clear label found)
+            reasoning_match = re.search(r'Reasoning\s*[:：]\s*(.+?)(?=Answer|$)', response, re.DOTALL)
+            if reasoning_match:
+                parsed["reasoning"] = reasoning_match.group(1).strip()
+            else:
+                # If no clear label, treat the part before answer as reasoning
+                if parsed["answer"]:
+                    clean_reasoning = re.sub(r'Answer\s*[:：].*$', '', response, flags=re.IGNORECASE | re.DOTALL)
+                    parsed["reasoning"] = clean_reasoning.strip()
+                    
+        except Exception as e:
+            logger.error(f"Error parsing the response: {e}")
+            
+        return parsed
 
-CRITICAL REQUIREMENTS:
-1. You MUST provide a clear final answer in the exact format: "FINAL ANSWER: [LETTER]" (e.g., "FINAL ANSWER: A")
-2. You MUST provide a confidence score in the exact format: "CONFIDENCE: [0.0-1.0]"
-3. You MUST provide comprehensive final reasoning in the exact format: "FINAL REASONING: [your detailed reasoning]"
-4. Your reasoning MUST directly address the original question and synthesize insights from all specialized dimensions (disease, symptom, examination, treatment, ethics).
-5. You MUST explicitly reference the original question context in your reasoning, including:
-   - The specific roles and relationships described
-   - The professional hierarchy and power dynamics
-   - The core dilemma or decision point
-   - What the question is actually testing
+    
+    def generate_final_answer(self, question: str, options: Dict[str, str], dimension_results: Dict) -> AgentResponse:
+        start_time = time.time()
+        try:
+            # 1) Merge documents
+            merged_docs = self._collect_and_merge_docs(dimension_results)
+            logger.info(f"Merged document count: {len(merged_docs)}")
 
-Your role is to integrate all available evidence and reasoning chains to identify the single best answer and provide a comprehensive final reasoning chain that directly addresses the original question context."""
-
-            user_prompt = f"""
-[ORIGINAL MULTIPLE-CHOICE QUESTION - THIS IS THE PRIMARY CONTEXT]
-{question}
-
-[AVAILABLE OPTIONS]
-{chr(10).join([f"{key}. {value}" for key, value in options.items()])}
-
-[COMPREHENSIVE DIMENSIONAL ANALYSES]
-{chain_summary}
-
-[CRITICAL INTEGRATION REQUIREMENTS]
-You MUST synthesize insights from ALL dimensions while keeping the ORIGINAL QUESTION as your primary focus.
-
-Pay SPECIAL ATTENTION to:
-1. How does each dimension's analysis contribute to understanding the ORIGINAL QUESTION context?
-2. Which dimensions provide the strongest evidence for specific options given the SPECIFIC SCENARIO?
-3. Are there conflicting insights between dimensions that need resolution in the context of the original question?
-4. What is the most clinically and ethically appropriate answer given ALL available evidence AND the specific context described?
-
-[STRICT OUTPUT FORMAT REQUIREMENTS]
-You MUST provide your response in the following exact format:
-
-FINAL REASONING:
-[Your comprehensive final reasoning here... 
-- Start by re-stating and analyzing the original question context to ensure alignment
-- Synthesize insights from all dimensions, highlighting the most relevant evidence FOR THIS SPECIFIC SCENARIO
-- Explain why the correct answer best addresses the ORIGINAL QUESTION CONTEXT, including roles and relationships
-- Explicitly address why other options are less appropriate GIVEN THE SPECIFIC CONTEXT
-- Reference specific evidence from the specialized analyses that supports your conclusion IN THIS SCENARIO]
-
-FINAL ANSWER: [Single uppercase letter only, e.g., A, B, C, etc.]
-CONFIDENCE: [Number between 0.0 and 1.0]
-
-Do not include any other text after the confidence score. Be precise and follow the format exactly."""
+            # 2) Build prompt and call LLM
+            prompts = self._build_prompt(question, options, merged_docs)
 
             response, api_metadata = self.client.chat_completion([
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
+                {"role": "system", "content": prompts["system"]},
+                {"role": "user", "content": prompts["user"]}
             ], temperature=AGENT_CONFIG.FINAL_ANSWER_TEMP)
-            
-            # 解析最终答案和推理链
-            final_answer_data = self._parse_final_answer_with_reasoning(response)
+
+            logger.info(f"LLM raw response: {response[:300]}...")
+
+            # 3) Parse response
+            parsed = self._parse_response(response)
             
             processing_time = time.time() - start_time
-            logger.info(f"最终答案生成完成，耗时 {processing_time:.2f}秒")
             
+            if parsed["answer"]:
+                logger.info(f"Successfully generated answer: {parsed['answer']}, Time taken: {processing_time:.2f}s")
+            else:
+                logger.warning(f"Failed to parse an answer, raw response: {response[:500]}")
+
             return AgentResponse(
-                success=True,
+                success=bool(parsed["answer"]),
                 data={
-                    "final_reasoning": final_answer_data["reasoning"],
-                    "final_answer": final_answer_data["answer"],
-                    "final_confidence": final_answer_data["confidence"],
-                    "raw_response": response
+                    "final_reasoning": parsed["reasoning"],
+                    "final_answer": parsed["answer"],
+                    "final_confidence": 1.0 if parsed["answer"] else 0.0,  # Simplified confidence
+                    "raw_response": response,
+                    "used_evidence_docs": merged_docs,
+                    "parse_success": parsed["parse_success"]
                 },
                 metadata={
                     "agent": self.agent_name,
@@ -106,124 +215,14 @@ Do not include any other text after the confidence score. Be precise and follow 
                 },
                 processing_time=processing_time
             )
-            
+
         except Exception as e:
-            logger.error(f"最终答案生成失败: {str(e)}")
+            logger.error(f"Final answer generation failed: {e}", exc_info=True)
             return AgentResponse(
                 success=False,
                 data={},
-                error=f"最终答案生成失败: {str(e)}",
+                error=f"Final answer generation failed: {str(e)}",
                 error_severity=ErrorSeverity.HIGH,
                 metadata={"agent": self.agent_name},
                 processing_time=time.time() - start_time
             )
-    
-    def _build_comprehensive_chain_summary(self, dimension_results: Dict) -> str:
-        """构建所有维度思维链的综合摘要"""
-        summary_parts = []
-        
-        for dimension, results in dimension_results.items():
-            if not results:
-                continue
-                
-            summary_parts.append(f"【{dimension.upper()} ANALYSIS】")
-            
-            # 使用第一个结果作为该维度的代表
-            result = results[0]
-            if result["result"]["success"]:
-                agent_data = result["result"]
-                
-                # 添加思维链摘要
-                chain_of_thought = agent_data.get("chain_of_thought", "")
-                # 提取关键步骤进行摘要
-                chain_summary = self._extract_key_chain_elements(chain_of_thought)
-                summary_parts.append(f"Key Analysis: {chain_summary}")
-                
-                # 添加尝试性答案信息
-                tentative_answer = agent_data.get("tentative_answer", "Unknown")
-                answer_confidence = agent_data.get("answer_confidence", 0.5)
-                answer_reasoning = agent_data.get("answer_reasoning", "")[:200] + "..." if len(agent_data.get("answer_reasoning", "")) > 200 else agent_data.get("answer_reasoning", "")
-                
-                summary_parts.append(f"Tentative Answer: {tentative_answer} (Dimension Confidence: {answer_confidence:.2f})")
-                summary_parts.append(f"Key Reasoning: {answer_reasoning}")
-                
-                # 添加检索文档统计
-                retrieved_docs_count = agent_data.get("retrieved_docs_count", 0)
-                sub_queries_count = len(agent_data.get("sub_queries", []))
-                summary_parts.append(f"Evidence Base: {retrieved_docs_count} documents from {sub_queries_count} sub-queries")
-                
-                summary_parts.append(f"Overall Dimension Confidence: {agent_data.get('confidence', 0.5):.2f}")
-            else:
-                summary_parts.append(f"Analysis Failed: {agent_data.get('error', 'Unknown error')}")
-            
-            summary_parts.append("")  # 空行分隔
-        
-        return "\n".join(summary_parts)
-    
-    def _extract_key_chain_elements(self, chain_of_thought: str) -> str:
-        """从思维链中提取关键元素进行摘要"""
-        key_elements = []
-        
-        # 查找结构化步骤
-        steps = re.findall(r'STEP \d+: ([^\n]+)', chain_of_thought)
-        if steps:
-            key_elements.extend(steps[:3])  # 取前三个步骤
-        
-        # 如果没有找到结构化步骤，提取关键句子
-        if not key_elements:
-            sentences = re.split(r'[.!?]+', chain_of_thought)
-            key_sentences = [s.strip() for s in sentences if len(s.strip()) > 20]
-            key_elements = key_sentences[:2]  # 取前两个关键句子
-        
-        return "; ".join(key_elements) if key_elements else chain_of_thought[:150] + "..."
-    
-    def _parse_final_answer_with_reasoning(self, response: str) -> Dict[str, Any]:
-        """解析最终答案响应，包括最终推理链"""
-        parsed = {
-            "reasoning": response,
-            "answer": None,
-            "confidence": 0.5
-        }
-        
-        # 提取最终推理链
-        reasoning_patterns = [
-            r'FINAL REASONING:\s*(.+?)(?=FINAL ANSWER:|CONFIDENCE:|$)',
-            r'FINAL REASONING:\s*(.+)'
-        ]
-        
-        for pattern in reasoning_patterns:
-            match = re.search(pattern, response, re.DOTALL | re.IGNORECASE)
-            if match:
-                parsed["reasoning"] = match.group(1).strip()
-                break
-        
-        # 提取最终答案
-        answer_patterns = [
-            r'FINAL ANSWER:\s*([A-Z])',
-            r'FINAL ANSWER:\s*([A-Z])'
-        ]
-        
-        for pattern in answer_patterns:
-            match = re.search(pattern, response, re.IGNORECASE)
-            if match:
-                parsed["answer"] = match.group(1).upper()
-                break
-        
-        # 提取置信度
-        confidence_patterns = [
-            r'CONFIDENCE:\s*([0-9.]+)',
-            r'Confidence:\s*([0-9.]+)'
-        ]
-        
-        for pattern in confidence_patterns:
-            match = re.search(pattern, response, re.IGNORECASE)
-            if match:
-                try:
-                    confidence = float(match.group(1))
-                    if 0 <= confidence <= 1:
-                        parsed["confidence"] = confidence
-                    break
-                except ValueError:
-                    continue
-        
-        return parsed

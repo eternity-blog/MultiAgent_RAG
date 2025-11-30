@@ -14,7 +14,6 @@ def main():
         return
     """
     print("🚀 医学QA多智能体系统启动中...")
-    print("📝 使用本地模型: Qwen2.5-3B-Instruct")
     
     try:
         # coordinator = MedicalQACoordinator(DEEPSEEK_CONFIG.API_KEY, SYSTEM_CONFIG.MAX_WORKERS)
