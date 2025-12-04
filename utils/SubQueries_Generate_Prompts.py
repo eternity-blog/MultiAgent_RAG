@@ -5,8 +5,9 @@ DISEASE_PROMPT = """
 Focus strictly on the *disease* dimension and generate sub-queries that help solve the original question.
 
 Sub-queries must:
-- Be derived directly from the ORIGINAL QUESTION content.
+- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
 - Help answer the original question from a *disease-focused* perspective.
+- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the disease dimension.
 
 Coverage scope (disease dimension):
 - Diagnostic identification and differential diagnosis
@@ -26,8 +27,9 @@ SYMPTOM_PROMPT = """
 Focus strictly on the *symptom* dimension and generate sub-queries that help solve the original question.
 
 Sub-queries MUST:
-- Be derived directly from the ORIGINAL QUESTION content.
-- Help answer the original question from a symptom-based perspective.
+- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
+- Help answer the original question from a *symptom-focused* perspective.
+- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the symptom dimension.
 
 Coverage scope (symptom dimension):
 - Definitions and characteristics of key symptoms mentioned in the question
@@ -46,8 +48,9 @@ EXAMINATION_PROMPT = """
 Focus strictly on the *examination* dimension and generate sub-queries that help solve the original question.
 
 Sub-queries MUST:
-- Be derived directly from the ORIGINAL QUESTION content.
-- Help answer the original question by clarifying diagnostic investigations.
+- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
+- Help answer the original question from a *examination-focused* perspective.
+- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the examination dimension.
 
 Coverage scope (examination dimension):
 - Expected lab abnormalities related to the clinical scenario
@@ -66,8 +69,9 @@ TREATMENT_PROMPT = """
 Focus strictly on the *treatment* dimension and generate sub-queries that help solve the original question.
 
 Sub-queries MUST:
-- Be derived directly from the ORIGINAL QUESTION content.
-- Help answer the original question from a management or therapeutic perspective.
+- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
+- Help answer the original question from a *treatment-focused* perspective.
+- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the treatment dimension.
 
 Coverage scope (treatment dimension):
 - First-line therapy for the suspected condition
@@ -87,8 +91,9 @@ MECHANISM_PROMPT = """
 Focus strictly on the *mechanism* dimension and generate sub-queries that help solve the original question.
 
 Sub-queries MUST:
-- Be derived directly from the ORIGINAL QUESTION content.
-- Help answer the original question by exploring biological, physiological, or pharmacological mechanisms.
+- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
+- Help answer the original question from a *mechanism-focused* perspective.
+- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the mechanism dimension.
 
 Coverage scope (mechanism dimension):
 - Pathophysiology of the condition

@@ -1,18 +1,21 @@
-# coordination/coordinator.py
 import time
 import logging
-from typing import Dict, List, Any
+import json
+import ast
+from typing import Dict, Any
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from core import LocalModelClient, AgentResponse
+# from core import DeepSeekClient
+from core import LocalModelClient
 from config import SYSTEM_CONFIG
 from agents import (
     NavigationAgent,
     DiseaseAgent, SymptomAgent, ExaminationAgent, TreatmentAgent, MechanismAgent,
-    GenerateFinalAnswersAgent
+    CrossDimen_Fusion_Agent,
 )
 
-from rag_retriever import retrieve, make_rag_prompt, health_info
+from utils import _Gen_FinalAnswer
+
 
 logger = logging.getLogger("MedicalQACoordinator")
 
@@ -28,71 +31,51 @@ class MedicalQACoordinator:
         
         # 初始化所有代理
         self._initialize_agents()
-        self._check_rag_system()
     """
     
     def __init__(self, max_workers: int = None):
         if max_workers is None:
             max_workers = SYSTEM_CONFIG.MAX_WORKERS
-            
+
         self.local_client = LocalModelClient()
         self.max_workers = max_workers
-        
+
         self._initialize_agents()
-        self._check_rag_system()
 
     
     def _initialize_agents(self):
         self.navigation_agent = NavigationAgent(self.local_client)
-        
+
         self.disease_agent = DiseaseAgent(self.local_client)
         self.symptom_agent = SymptomAgent(self.local_client)
         self.examination_agent = ExaminationAgent(self.local_client)
         self.treatment_agent = TreatmentAgent(self.local_client)
         self.mechanism_agent = MechanismAgent(self.local_client)
-        
-        self.final_answer_agent = GenerateFinalAnswersAgent(self.local_client)
-        
+
+        self.fusion_agent = CrossDimen_Fusion_Agent(self.local_client)
+
         self.agent_mapping = {
             "disease": self.disease_agent,
             "symptom": self.symptom_agent,
             "examination": self.examination_agent,
             "treatment": self.treatment_agent,
-            "mechanism":self.mechanism_agent
+            "mechanism": self.mechanism_agent
         }
 
-    
-    def _check_rag_system(self):
-        """检查RAG系统状态"""
-        try:
-            rag_status = health_info()
-            logger.info(f"RAG系统状态: {rag_status}")
-            
-            if not rag_status.get("embeddings_loaded", False):
-                logger.warning("RAG系统嵌入向量未加载，将在首次检索时自动加载")
-            
-            # 测试检索功能
-            test_results = retrieve("test", top_k=1)
-            logger.info(f"RAG检索测试成功，检索到 {len(test_results)} 个文档")
-            
-        except Exception as e:
-            logger.error(f"RAG系统检查失败: {e}")
-
-
-    def _process_selected_dimension_parallel(self, dimension: str, question: str, options: Dict[str, str]) -> Dict[str, Any]:
-        """并行处理选中的维度"""
-        try:
-            logger.info(f"   并行处理 {dimension} 维度...")
         
+    def _process_selected_dimension_parallel(self, dimension: str, question: str, options: Dict[str, str]) -> Dict[str, Any]:
+        try:
+            logger.info(f"并行处理 {dimension} 维度...")
+
             agent = self.agent_mapping.get(dimension)
             if not agent:
-                logger.warning(f"   ⚠️ 未找到 {dimension} 维度的代理")
+                logger.warning(f"⚠️ 未找到 {dimension} 维度的代理")
                 return {
                     "dimension": dimension,
                     "success": False,
                     "error": f"未找到 {dimension} 维度的代理"
                 }
-        
+
             result = agent.process(question, options)
 
             if not result.success:
@@ -102,10 +85,11 @@ class MedicalQACoordinator:
                     "error": result.error
                 }
 
-            deduped_docs = result.data.get("deduped_sorted_docs", [])
-            deduped_docs_count = len(deduped_docs)
+            generated_sub_queries = result.data.get("generated_sub_queries", [])
+            all_triplets = result.data.get("all_triplets", [])
+            total_triplets = result.data.get("total_triplets", 0)
 
-            logger.info(f"   维度 {dimension} 最终文档数（去重后）: {deduped_docs_count}")
+            logger.info(f"维度 {dimension} 生成的三元组数量: {total_triplets}")
 
             return {
                 "dimension": dimension,
@@ -113,10 +97,9 @@ class MedicalQACoordinator:
                 "result": {
                     "success": True,
                     "error": None,
-                    "generated_sub_queries": result.data.get("generated_sub_queries", []),
-                    "sub_query_doc_info": result.data.get("sub_query_doc_info", []),
-                    "deduped_sorted_docs": deduped_docs,
-                    "deduped_docs_count": deduped_docs_count
+                    "generated_sub_queries": generated_sub_queries,
+                    "all_triplets": all_triplets,
+                    "total_triplets": total_triplets,
                 }
             }
 
@@ -129,106 +112,290 @@ class MedicalQACoordinator:
             }
 
     
-    def process_medical_question(self, question_data: Dict[str, Any]) -> Dict[str, Any]:
-        """
-        处理医学选择题
+    def _convert_triplets_to_string(self, triplets):
+        if not triplets:
+            return ""
         
-        参数:
-            question_data: 包含问题数据的字典
+        if isinstance(triplets, str):
+            return triplets
+        
+        if isinstance(triplets, list):
+            try:
+                triplet_strings = []
+                for triplet in triplets:
+                    if isinstance(triplet, list) and len(triplet) == 3:
+                        # 标准三元组格式 [Head Entity, Relationship, Tail Entity]
+                        head_entity, relationship, tail_entity = triplet
+                        # 清理字符串中的特殊字符
+                        head_entity = str(head_entity).replace('\n', ' ').replace('"', "'").strip()
+                        relationship = str(relationship).replace('\n', ' ').replace('"', "'").strip()
+                        tail_entity = str(tail_entity).replace('\n', ' ').replace('"', "'").strip()
+                        triplet_str = f"({head_entity}, {relationship}, {tail_entity})"
+                        triplet_strings.append(triplet_str)
+                    elif isinstance(triplet, tuple) and len(triplet) == 3:
+                        head_entity, relationship, tail_entity = triplet
+                        head_entity = str(head_entity).replace('\n', ' ').replace('"', "'").strip()
+                        relationship = str(relationship).replace('\n', ' ').replace('"', "'").strip()
+                        tail_entity = str(tail_entity).replace('\n', ' ').replace('"', "'").strip()
+                        triplet_str = f"({head_entity}, {relationship}, {tail_entity})"
+                        triplet_strings.append(triplet_str)
+                    elif isinstance(triplet, str):
+                        triplet_strings.append(triplet.strip())
+                    else:
+                        triplet_strings.append(str(triplet).strip())
+                
+                # 用分号和空格连接所有三元组
+                return "; ".join(triplet_strings)
+            except Exception as e:
+                logger.error(f"将三元组转换为字符串失败: {e}")
+                return json.dumps(triplets, ensure_ascii=False)
+        
+        return str(triplets)
+
+    
+    def _prepare_triplets_for_kga_revion(self, triplets):
+        # 转换为字符串格式
+        triplets_str = self._convert_triplets_to_string(triplets)
+        
+        # 确保字符串不为空
+        if not triplets_str.strip():
+            triplets_str = "No triplets available"
+        
+        return triplets_str
+
+    
+    def _extract_answer_from_response(self, response: Any) -> Dict[str, Any]:
+        if response is None:
+            logger.warning("响应为 None")
+            return {
+                "answer": "None", 
+                "raw_response": None,
+                "parse_success": False
+            }
+        
+        try:
+            response_processed = response.strip().replace('\n', '').replace('\"', '')
             
-        返回:
-            包含处理结果的字典
-        """
-        start_time = time.time()
+            logger.info(f'处理后的响应前100字符: {response_processed[:100]}...')
+               
+            predict_answer = 'None'
+            
+            if "Answer: " in response_processed:
+                answer_index = response_processed.find("Answer: ")
+                predict_answer = response_processed[answer_index + len("Answer: "):].strip()[0]
         
+            
+            predict_answer = predict_answer.strip()
+            
+            logger.info(f"预测答案: {predict_answer}")
+            
+            return {
+                "answer": predict_answer,
+                "raw_response": response,
+                "parse_success": predict_answer in ['A', 'B', 'C', 'D']
+            }
+            
+        except Exception as e:
+            logger.error(f"答案提取失败: {e}", exc_info=True)
+            return {
+                "answer": "None",
+                "raw_response": response_str if 'response_str' in locals() else str(response),
+                "parse_success": False,
+                "error": str(e)
+            }
+
+            
+    def process_medical_question(self, question_data: Dict[str, Any]) -> Dict[str, Any]:
+        """处理医学选择题"""
+        start_time = time.time()
+
         try:
             question = question_data["question"]
             options = question_data["options"]
-            
+
             logger.info(f"🔍 开始处理选择题: {question[:100]}...")
             logger.info(f"📝 选项数量: {len(options)}")
 
-            
+            # Step 1: 维度选择
             logger.info("🧭 第一步: 动态维度选择...")
-            navigation_result = self.navigation_agent.select_dimensions(question, options)
-            
+            navigation_result = self.navigation_agent.select_dimensions(
+                question, options
+            )
+
             if not navigation_result.success:
                 return {
                     "success": False,
                     "error": navigation_result.error,
-                    "error_severity": navigation_result.error_severity.value if navigation_result.error_severity else "unknown",
+                    "error_severity": (
+                        navigation_result.error_severity.value
+                        if navigation_result.error_severity
+                        else "unknown"
+                    ),
                     "question_data": question_data,
                     "processing_time": round(time.time() - start_time, 2)
                 }
 
             navigation_data = navigation_result.data
             selected_dimensions = navigation_data["selected_dimensions"]
-            
+
             logger.info(f"✅ 维度选择完成: {selected_dimensions}")
-            
 
+            # Step 2: 各维度并行生成三元组
             logger.info("🔄 第二步: 并行处理选中的维度...")
-            dimension_results = {}
+            dimension_results: Dict[str, Any] = {}
 
-            
-            # 使用线程池并行处理所有选中的维度
-            with ThreadPoolExecutor(max_workers=min(self.max_workers, len(selected_dimensions))) as executor:
-                # 提交所有选中维度处理任务
+            with ThreadPoolExecutor(
+                max_workers=min(self.max_workers, len(selected_dimensions))
+            ) as executor:
                 future_to_dimension = {}
                 for dimension in selected_dimensions:
                     future = executor.submit(
                         self._process_selected_dimension_parallel,
-                        dimension, question, options
+                        dimension,
+                        question,
+                        options
                     )
                     future_to_dimension[future] = dimension
-                
-                # 收集所有结果
+
                 for future in as_completed(future_to_dimension):
                     dimension = future_to_dimension[future]
                     try:
                         result = future.result()
                         dimension_results[dimension] = [result]
-                        logger.info(f"   ✅ {dimension} 维度处理完成")
+                        logger.info(f"✅ {dimension} 维度处理完成")
                     except Exception as e:
-                        logger.error(f"   ❌ {dimension} 维度处理失败: {e}")
+                        logger.error(f"❌ {dimension} 维度处理失败: {e}")
                         dimension_results[dimension] = [{
                             "dimension": dimension,
                             "success": False,
                             "error": str(e)
                         }]
-            
 
-            logger.info("🎯 第三步: 生成最终答案和推理链...")
-            final_answer_result = self.final_answer_agent.generate_final_answer(
-                question, options, dimension_results
-            )
+            # Step 3: 跨维度知识融合
+            logger.info("🔗 Step 3: Cross-dimension knowledge fusion...")
+
+            if dimension_results:
+                fusion_result = self.fusion_agent.fuse_dimension_knowledge(
+                    question, dimension_results
+                )
+
+                if not fusion_result.success:
+                    logger.warning(f"Cross-dimension fusion failed, will use original triplets: {fusion_result.error}")
+                    fusion_data = {
+                        "fused_triplets": [],
+                        "fusion_summary": f"Fusion failed: {fusion_result.error}",
+                        "fusion_success": False
+                    }
+                else:
+                    fusion_data = fusion_result.data
+                    fusion_data["fusion_success"] = True
+                    logger.info(f"✅ 跨维度知识融合完成, 结果为 {len(fusion_data['fused_triplets'])} fused triplets")
+
+            else: # 如果没有维度返回三元组，则跳过这一步
+                logger.warning(f"No triplets from any Dimension, pass it.")
+                fusion_data = {
+                    "fused_triplets": [],
+                    "fusion_summary": f"Fusion failed: {fusion_result.error}",
+                    "fusion_success": False
+                }
+                
+
+            # Step 4
+            logger.info("🎯 第四步: 使用 Gen_FinalAnswer 生成最终答案...")
             
-            # 计算总体统计
-            summary = self._generate_summary(dimension_results, navigation_data, final_answer_result=final_answer_result, question_data=question_data)
+            # 提取融合后的三元组
+            fused_triplets = fusion_data.get("fused_triplets", [])
+            logger.info(f"融合三元组类型: {type(fused_triplets)}")
+
             
-            # 构建最终结果
-            result = {
+            # 如果没有融合后的三元组，回退到原始维度三元组
+            if not fused_triplets:
+                logger.info("没有融合后的三元组，使用原始维度三元组...")
+                all_triplets = []
+                seen_triplets = set()
+                
+                for dim, results in dimension_results.items():
+                    if not results or not isinstance(results, list):
+                        continue
+                        
+                    wrapper = results[0]
+                    if wrapper.get("success", False):
+                        result_data = wrapper.get("result")
+                        triplets = result_data.get("all_triplets", [])
+                        if triplets and isinstance(triplets, list):
+                            for triplet in triplets:
+                                if isinstance(triplet, list) and len(triplet) == 3:
+                                    triplet_tuple = tuple(triplet)
+                                    if triplet_tuple not in seen_triplets:
+                                        seen_triplets.add(triplet_tuple)
+                                        all_triplets.append(triplet)
+
+                
+                fused_triplets = all_triplets
+                fusion_data["triplet_source"] = "original"
+            else:
+                fusion_data["triplet_source"] = "fused"
+            
+            logger.info(f"使用 {len(fused_triplets)} 个三元组生成最终答案")
+            
+            # 构建完整的查询文本（问题和选项）
+            options_text = "\n".join([f"{key}. {value}" for key, value in options.items()])
+            full_query = f"{question}\n\nOptions:\n{options_text}"
+            
+            # 调用 Gen_FinalAnswer 生成最终答案
+            try:
+                triplets_str = self._prepare_triplets_for_kga_revion(fused_triplets)
+                logger.info(f"转换后的三元组字符串前200字符: {triplets_str[:200]}")
+            
+                raw_response = _Gen_FinalAnswer(triplets_str, full_query)
+                #print("*@*"*80)
+                #print(raw_response)
+                #print("*@*"*80)
+                logger.info(f"_Gen_FinalAnswer类型: {type(raw_response)}")
+                
+                if raw_response is None:
+                    raise Exception("Gen_FinalAnswer 返回 None")
+                
+                # 从响应中获取答案
+                answer_result = self._extract_answer_from_response(raw_response)
+                
+                # 构建最终答案数据
+                final_answer_data = {
+                    "final_answer": answer_result.get("answer", "None"),
+                    "final_confidence": 1.0 if answer_result.get("parse_success", False) else 0.0,
+                    "raw_response": answer_result.get("raw_response", ""),
+                    "used_triplets": fused_triplets,
+                    "triplet_source": fusion_data["triplet_source"],
+                    "parse_success": answer_result.get("parse_success", False)
+                }
+                
+                if answer_result.get("error"):
+                    final_answer_data["error"] = answer_result["error"]
+                
+                logger.info(f"✅ 最终答案生成完成: {final_answer_data.get('final_answer', 'None')}")
+                
+            except Exception as e:
+                logger.error(f"最终答案生成失败: {e}", exc_info=True)
+                final_answer_data = {
+                    "final_answer": "None",
+                    "final_confidence": 0.0,
+                    "error": str(e),
+                    "used_triplets": fused_triplets
+                }
+
+            result: Dict[str, Any] = {
                 "success": True,
-                "question_data": question_data,
                 "navigation_analysis": navigation_data,
                 "dimension_results": dimension_results,
-                "final_answer": final_answer_result.data if final_answer_result.success else {},
-                "summary": summary,
+                "cross_dimension_fusion": fusion_data,
+                "final_answer": final_answer_data,
                 "processing_time": round(time.time() - start_time, 2)
             }
-            
-            # 如果最终答案生成成功，添加预测信息
-            if final_answer_result.success:
-                predicted_answer = final_answer_result.data.get("final_answer")
-                correct_answer = question_data.get("answer_idx", "")
-                result["predicted_answer"] = predicted_answer
-                result["correct_answer"] = correct_answer
-                result["is_correct"] = (predicted_answer == correct_answer)
-            
+
             logger.info(f"✅ 问题处理完成，总耗时: {result['processing_time']}秒")
-            
+
             return result
-            
+
         except Exception as e:
             logger.error(f"处理医学问题时出现系统错误: {e}")
             return {
@@ -238,50 +405,3 @@ class MedicalQACoordinator:
                 "question_data": question_data,
                 "processing_time": round(time.time() - start_time, 2)
             }
-
-    
-    def _generate_summary(self, dimension_results: Dict, navigation_data: Dict, final_answer_result: AgentResponse = None, question_data: Dict = None) -> Dict[str, Any]:
-        total_dimensions = len(dimension_results)
-        successful_dimensions = 0
-        total_generated_sub_queries = 0
-        total_retrieved_docs = 0
-
-        for dimension, results in dimension_results.items():
-            if not results or not results[0].get("success", False):
-                continue
-
-            result_data = results[0].get("result", {})
-            if result_data.get("success", False):
-                successful_dimensions += 1
-
-            # 子查询数量统计
-            generated_queries = result_data.get("generated_sub_queries") or []
-            total_generated_sub_queries += len(generated_queries)
-
-            # 检索文档数量统计
-            deduped_docs_count = int(result_data.get("deduped_docs_count", 0) or 0)
-            total_retrieved_docs += deduped_docs_count
-
-        summary = {
-            "selected_dimensions": list(dimension_results.keys()),
-            "total_dimensions": total_dimensions,
-            "successful_dimensions": successful_dimensions,
-            "success_rate": successful_dimensions / total_dimensions if total_dimensions > 0 else 0.0,
-            "total_generated_sub_queries": total_generated_sub_queries,
-            "total_retrieved_docs": total_retrieved_docs,
-            "parallel_workers": getattr(self, "max_workers", None)
-        }
-
-        # 如果有最终答案结果，加入相关统计
-        if final_answer_result and final_answer_result.success:
-            final_data = final_answer_result.data
-            summary["final_answer"] = final_data.get("final_answer")
-            summary["final_confidence"] = float(final_data.get("final_confidence", 0.0) or 0.0)
-            summary["total_used_evidence_docs"] = len(final_data.get("used_evidence_docs", []))
-
-            # 可选：判断最终答案是否正确（需要提供 question_data）
-            if question_data:
-                correct_answer = question_data.get("answer_idx")
-                summary["final_answer_correct"] = (summary["final_answer"] == correct_answer)
-
-        return summary

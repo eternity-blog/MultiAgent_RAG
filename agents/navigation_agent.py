@@ -5,15 +5,13 @@ import logging
 from typing import Dict, List, Any
 
 # from core import DeepSeekClient, AgentResponse, ErrorSeverity
-from core import BaseLLMClient, AgentResponse, ErrorSeverity
+from core import LocalModelClient, AgentResponse, ErrorSeverity
 from config import AGENT_CONFIG
 
 logger = logging.getLogger("NavigationAgent")
 
 
 class NavigationAgent:
-    """基于Query动态选择相关维度"""
-
     """
     def __init__(self, deepseek_client: DeepSeekClient):
         self.client = deepseek_client
@@ -27,7 +25,7 @@ class NavigationAgent:
         }
     """
     
-    def __init__(self, llm_client: BaseLLMClient):
+    def __init__(self, llm_client: LocalModelClient):
         self.client = llm_client
         self.agent_name = "NavigationAgent"
         self.temperature = AGENT_CONFIG.NAVIGATION_AGENT_TEMP
@@ -54,7 +52,7 @@ AVAILABLE DIMENSIONS:
 
 IMPORTANT:
 - You MUST return dimension names in LOWERCASE only: "disease", "symptom", "examination", "treatment", "mechanism"
-- Choose 1–4 dimensions that best match the primary logic needed to answer the question.
+- Choose 1–3 dimensions that best match the primary logic needed to answer the question.
 """
 
             user_prompt = f"""
@@ -81,7 +79,7 @@ Provide output in strict JSON format ONLY with selected dimensions:
 
 CRITICAL RULES:
 - Output only lowercase dimension names from: disease, symptom, examination, treatment, mechanism
-- Select 1–4 dimensions
+- Select 1–3 dimensions
 - Output ONLY the JSON object, with no additional text
 """
 
@@ -123,7 +121,7 @@ CRITICAL RULES:
                     normalized_dims = ["disease"]  # 默认选择一个核心维度
 
                 
-                normalized_dims = list(dict.fromkeys(normalized_dims))[:4]  # 最多4个维度
+                normalized_dims = list(dict.fromkeys(normalized_dims))[:3]  # 最多3个维度
                 
 
                 valid_dims = [dim for dim in normalized_dims if dim in self.available_dimensions]
@@ -133,7 +131,7 @@ CRITICAL RULES:
 
                 if len(valid_dims) < 1:
                     logger.warning("没有有效维度，添加默认维度")
-                    valid_dims = ["disease"]  # 默认维度
+                    valid_dims = ["disease"]
                 
 
                 result_data = {
@@ -158,7 +156,7 @@ CRITICAL RULES:
             
             except (json.JSONDecodeError, ValueError) as e:
                 logger.error(f"JSON解析失败: {str(e)}, 原始响应: {response[:200]}...")
-                # 降级处理：选择所有维度
+
                 fallback_data = {
                     "selected_dimensions": self.available_dimensions
                 }

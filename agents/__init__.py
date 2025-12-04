@@ -6,7 +6,7 @@ from .symptom_agent import SymptomAgent
 from .examination_agent import ExaminationAgent
 from .treatment_agent import TreatmentAgent
 from .mechanism_agent import MechanismAgent
-from .final_answer_agent import GenerateFinalAnswersAgent
+from .crossdimen_fusion_agent import CrossDimen_Fusion_Agent
 
 __all__ = [
     'NavigationAgent',
@@ -15,5 +15,5 @@ __all__ = [
     'ExaminationAgent',
     'TreatmentAgent',
     'MechanismAgent',
-    'GenerateFinalAnswersAgent'
+    'CrossDimen_Fusion_Agent',
 ]

@@ -43,7 +43,7 @@ from typing import Dict, Any
 class LocalModelConfig:
     # Ollama 配置
     API_URL: str = "http://localhost:11434/v1"  # Ollama的OpenAI兼容端点
-    MODEL: str = "DeepSeek-R1:latest"  # Ollama中的模型名称
+    MODEL: str = "gpt-oss:20b"  # Ollama中的模型名称
     API_KEY: str = "ollama"  # Ollama不需要真实的API密钥，但需要非空值
     MAX_TOKENS: int = 2048
     TEMPERATURE: float = 0.1 # 推理模型温度需要更低
@@ -63,6 +63,7 @@ class AgentConfig:
     EXAMINATION_AGENT_TEMP: float = 0.2
     TREATMENT_AGENT_TEMP: float = 0.2
     MECHANISM_AGENT_TEMP: float = 0.2
+    CROSS_DIMEN_FUSION_TEMP: float = 0.3
     FINAL_ANSWER_TEMP: float = 0.1
 
 
