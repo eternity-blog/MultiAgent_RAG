@@ -1,109 +1,83 @@
 # /utils/SubQueries_Generate_Prompts.py
 
-
-DISEASE_PROMPT = """
-Focus strictly on the *disease* dimension and generate sub-queries that help solve the original question.
-
-Sub-queries must:
-- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
-- Help answer the original question from a *disease-focused* perspective.
-- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the disease dimension.
-
-Coverage scope (disease dimension):
-- Diagnostic identification and differential diagnosis
-- Etiology and common causes
-- Epidemiology and risk factors
-- Diagnostic criteria and disease classification
-- Typical disease progression and prognosis
-
-Style:
-- Each sub-query must be a single question ending with "?"
-- Keep each query concise (≤ 20–30 words)
-- Produce queries that could retrieve reliable biomedical evidence
+# ==============================================================================
+# 通用格式约束 (只保留格式要求)
+# ==============================================================================
+COMMON_STYLE = """
+Output Rules:
+1. Return a plain text list.
+2. One query per line.
+3. Start each query with a hyphen "- ".
+4. Do NOT use JSON.
 """
 
+# ==============================================================================
+# 1. Disease Dimension
+# ==============================================================================
+DISEASE_PROMPT = f"""
+Focus on: **Diagnosis, Disease Identification, Etiology, Prognosis, or Risk Factors**.
 
-SYMPTOM_PROMPT = """
-Focus strictly on the *symptom* dimension and generate sub-queries that help solve the original question.
+Examples:
+- Diagnostic criteria for [Option X]
+- Etiology of [Patient's Condition]
+- Risk factors for [Option X]
+- Differential diagnosis between [Option A] and [Option B]
 
-Sub-queries MUST:
-- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
-- Help answer the original question from a *symptom-focused* perspective.
-- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the symptom dimension.
-
-Coverage scope (symptom dimension):
-- Definitions and characteristics of key symptoms mentioned in the question
-- Symptom clusters and typical presentation patterns
-- Symptom progression, severity markers, or red-flag features
-- Associations between symptoms and underlying clinical categories
-
-Style:
-- Each sub-query must be a single question ending with "?"
-- Keep each query concise (≤ 20–30 words)
-- Produce queries that could retrieve reliable biomedical evidence
+{COMMON_STYLE}
 """
 
+# ==============================================================================
+# 2. Symptom Dimension
+# ==============================================================================
+SYMPTOM_PROMPT = f"""
+Focus on: **Clinical Manifestations, Patient Complaints, Signs, and Presentation Features**.
 
-EXAMINATION_PROMPT = """
-Focus strictly on the *examination* dimension and generate sub-queries that help solve the original question.
+Examples:
+- Clinical manifestations of [Option X]
+- Does [Option X] cause [Specific Symptom]?
+- Typical presentation of [Option X]
 
-Sub-queries MUST:
-- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
-- Help answer the original question from a *examination-focused* perspective.
-- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the examination dimension.
-
-Coverage scope (examination dimension):
-- Expected lab abnormalities related to the clinical scenario
-- Characteristic imaging or pathology findings
-- Diagnostic test performance (e.g., sensitivity, specificity) when relevant
-- Physical exam findings associated with the described presentation
-
-Style:
-- Each sub-query must be a single question ending with "?"
-- Keep each query concise (≤ 20–30 words)
-- Produce queries that could retrieve reliable biomedical evidence
+{COMMON_STYLE}
 """
 
+# ==============================================================================
+# 3. Examination Dimension
+# ==============================================================================
+EXAMINATION_PROMPT = f"""
+Focus on: **Diagnostic Investigations (Labs, Imaging, Pathology, Physical Exam Findings)**.
 
-TREATMENT_PROMPT = """
-Focus strictly on the *treatment* dimension and generate sub-queries that help solve the original question.
+Examples:
+- Laboratory findings in [Option X]
+- Radiographic features of [Option X]
+- Physical examination signs of [Option X]
 
-Sub-queries MUST:
-- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
-- Help answer the original question from a *treatment-focused* perspective.
-- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the treatment dimension.
-
-Coverage scope (treatment dimension):
-- First-line therapy for the suspected condition
-- Emergency stabilization or acute interventions
-- Medication selection and dosing principles
-- Contraindications and adverse-effect considerations
-- Procedure or surgery indications when relevant
-
-Style:
-- Each sub-query must be a single question ending with "?"
-- Keep each query concise (≤ 20–30 words)
-- Produce queries that could retrieve reliable biomedical evidence
+{COMMON_STYLE}
 """
 
+# ==============================================================================
+# 4. Treatment Dimension
+# ==============================================================================
+TREATMENT_PROMPT = f"""
+Focus on: **Therapeutic Decisions, Medications, Procedures, Surgeries, or Management**.
 
-MECHANISM_PROMPT = """
-Focus strictly on the *mechanism* dimension and generate sub-queries that help solve the original question.
+Examples:
+- First-line treatment for [Suspected Disease]
+- Contraindications of [Option X]
+- Adverse effects of [Option X]
 
-Sub-queries MUST:
-- Be contextually grounded in the clinical facts provided in the ORIGINAL QUESTION.
-- Help answer the original question from a *mechanism-focused* perspective.
-- Do not simply rephrase the original question; instead, formulate targeted queries strictly through the lens of the mechanism dimension.
+{COMMON_STYLE}
+"""
 
-Coverage scope (mechanism dimension):
-- Pathophysiology of the condition
-- Biological or physiological processes explaining symptoms
-- Mechanism of action (MOA) of drugs mentioned in the question
-- Metabolic pathways, enzyme regulation, rate-limiting steps
-- Immunologic, biochemical, or cellular mechanisms
+# ==============================================================================
+# 5. Mechanism Dimension
+# ==============================================================================
+MECHANISM_PROMPT = f"""
+Focus on: **Biological, Pathological, Physiological, or Pharmacological Mechanisms**.
 
-Style:
-- Each sub-query must be a single question ending with "?"
-- Keep each query concise (≤ 20–30 words)
-- Produce queries that could retrieve reliable biomedical evidence
+Examples:
+- Mechanism of action of [Option X]
+- Pathophysiology of [Option X]
+- Biochemical pathway of [Option X]
+
+{COMMON_STYLE}
 """

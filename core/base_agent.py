@@ -31,30 +31,38 @@ class BaseMedicalAgent:
 
     
     def _generate_sub_queries(self, original_query: str, options: Dict[str, str], temperature: float) -> List[str]:
-
-        dimension_prompt = DIMENSION_PROMPTS.get(
+        
+        # 1. 获取特定维度的定义和示例 (从精简后的文件中)
+        dimension_instruction = DIMENSION_PROMPTS.get(
             self.category,
-            "Generate 1-2 specific medical sub-queries relevant to this medical question."
+            "Focus on generating relevant medical queries."
         )
 
-        system_prompt = f"""You are a medical query specialist for the {self.category} dimension. Generate 1-2 specific, focused sub-queries that will help analyze the original multiple-choice question from your specialized perspective.
+        options_text = "\n".join([f"{key}. {value}" for key, value in options.items()])
 
-{dimension_prompt}
+        # [修改点 1] System Prompt: 极简，只定义角色
+        system_prompt = "You are a medical research assistant."
 
-Output Requirement:
-Generate exactly 1-2 specific sub-queries.
-Return the result strictly as a valid JSON array of strings: 
-["sub_query1", "sub_query2"]
-"""
-
+        # [修改点 2] User Prompt: 包含核心 GOAL 指令
+        # 结构：任务目标 -> 上下文 -> 维度聚焦 -> 格式要求
         user_prompt = f"""
-[ORIGINAL QUESTION]
-{original_query}
+[TASK]
+Generate 1-3 specific search queries to help verify if the [Options] are the correct answer to the [Question].
+The queries must link the clinical clues in the question to the provided options.
 
-[AVAILABLE OPTIONS]
-{chr(10).join([f"{key}. {value}" for key, value in options.items()])}
+[CONTEXT]
+Question: {original_query}
+Options:
+{options_text}
 
-Based on the question and options above, generate the sub-queries for the {self.category} dimension.
+[DIMENSION REQUIREMENT]
+{dimension_instruction}
+
+[STRICT FORMAT]
+- Output ONLY the queries.
+- Start each line with a hyphen "- ".
+- NO intro/outro text.
+- NO JSON.
 """
 
         try:
@@ -63,20 +71,35 @@ Based on the question and options above, generate the sub-queries for the {self.
                 {"role": "user", "content": user_prompt}
             ], temperature=temperature)
 
-            start_idx = response.find('[')
-            end_idx = response.rfind(']') + 1
-            if start_idx != -1 and end_idx != 0:
-                json_str = response[start_idx:end_idx]
-                sub_queries = json.loads(json_str)
-                if isinstance(sub_queries, list) and len(sub_queries) >= 1:
-                    return sub_queries[:2]
+            # --- 解析逻辑 (保持按行读取的逻辑不变) ---
+            
+            queries = []
+            cleaned_response = response.replace("```json", "").replace("```text", "").replace("```", "")
+            lines = cleaned_response.strip().split('\n')
+            
+            for line in lines:
+                line = line.strip()
+                if not line:
+                    continue
+                
+                # 移除行首符号 (- * 1. 等)
+                clean_line = re.sub(r'^[\-\*\•\d\.\)]+\s*', '', line).strip()
+                clean_line = clean_line.strip('"').strip("'")
+                
+                # 简单过滤
+                if len(clean_line) > 5 and clean_line not in ['[', ']', '{', '}']:
+                    queries.append(clean_line)
+            
+            final_queries = queries[:3]
 
-
-            # If parsing fails, return `original_query` directly.
+            if final_queries:
+                return final_queries
+            
+            logger.warning(f"[{self.agent_name}] No valid queries extracted. Raw: {response[:100]}...")
             return [original_query]
 
         except Exception as e:
-            logger.warning(f"{self.agent_name} Subquery generation failed: {e}, Original query returned")
+            logger.warning(f"{self.agent_name} Subquery generation failed: {e}, returning original query")
             return [original_query]
 
     

@@ -5,7 +5,7 @@ import os
 from datetime import datetime
 from tqdm import tqdm
 
-from utils import QADataset
+from utils import QADataset, MedDDxLoader
 
 from coordination import MedicalQACoordinator
 from config import LOCAL_MODEL_CONFIG, SYSTEM_CONFIG
@@ -87,7 +87,7 @@ def save_result_to_json(question_data, result, correct_answer, correct_answer_co
         output_data["pipeline_result"]["error_severity"] = result.get("error_severity", "unknown")
 
     
-    output_dir = "pipeline_results"
+    output_dir = "pipeline_results2"
     os.makedirs(output_dir, exist_ok=True)
     
     if question_index is not None:
@@ -104,7 +104,7 @@ def save_result_to_json(question_data, result, correct_answer, correct_answer_co
 
 
 def export_batch_summary(dataset_name: str, results_list: list):
-    output_dir = "results"
+    output_dir = "results_MedDDx-Basic_llama2:13b"
     os.makedirs(output_dir, exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -120,7 +120,7 @@ def export_batch_summary(dataset_name: str, results_list: list):
             f.write("\n")
             f.write(f"Accuracy: {accuracy:.2%} ({correct_count}/{total})")
             
-            f.write("Predicted\tCorrect\n")
+            f.write("\nPredicted\tCorrect\n")
             f.write("-" * 20 + "\n")
             
             for pred, true_val in results_list:
@@ -134,27 +134,30 @@ def export_batch_summary(dataset_name: str, results_list: list):
 def main():
     coordinator = MedicalQACoordinator(max_workers=SYSTEM_CONFIG.MAX_WORKERS)
 
-    datasets = ["mmlu", "medqa", "pubmedqa", "bioasq"]
+    datasets = ["mmlu", "medqa", "pubmedqa", "bioasq", 'MedDDx', 'MedDDx-Basic', 'MedDDx-Intermediate', 'MedDDx-Expert']
     datasets_testing = "medqa"
 
-    # mmlu、medqa 为 4；pubmedqa 为 3；bioasq 为 2
+    # mmlu、medqa、MedDDx 为 4；pubmedqa 为 3；bioasq 为 2
     choices_nums = 4
     
     ds = QADataset(datasets_testing)
+    #ds = MedDDxLoader(datasets_testing)
     
-    n = min(55, len(ds))
+    n = min(5, len(ds))
     accurate_count = 0
     batch_results = []
 
-    for idx, d in tqdm(enumerate(ds),  total=len(ds), desc=f'Evaluating data'):
-        
+    for idx, d in tqdm(enumerate(ds),  total=n, desc=f'Evaluating data'):
+
         if idx >= n:
             break
+
         
         if 'text' in d and 'answer' in d:
             Text = d['text']
             Answer = d['answer']
-            Answer_Content = d['answer_content']
+            # Answer_Content = d['answer_content']
+            Answer_Content = "None"
 
         Question, Options = parse_question_text(Text, choices_nums)
 

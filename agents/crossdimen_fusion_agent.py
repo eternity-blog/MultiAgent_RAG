@@ -33,33 +33,28 @@ class CrossDimen_Fusion_Agent:
             if not results or not isinstance(results, list):
                 continue
             
-            wrapper = results[0]
-            if not wrapper.get("success", False):
-                logger.warning(f"{dim} Failed")
-                continue  # 跳过当前维度，继续下一个维度
+            valid_dim_triplets = []
             
-            result_data = wrapper.get("result")
-
-            triplets = result_data.get("all_triplets", [])
-            
-            if not triplets:
-                logger.warning(f"⚠️ {dim} did not return a triple")
-                continue  # 跳过当前维度，继续下一个维度
-            
-            if isinstance(triplets, list):
-                # Ensure each triplet is in standard format [Head Entity, Relationship, Tail Entity]
-                normalized_triplets = []
-                for triplet in triplets:
-                    if isinstance(triplet, list) and len(triplet) == 3:
-                        normalized_triplets.append([
-                            str(triplet[0]).strip(),
-                            str(triplet[1]).strip(),
-                            str(triplet[2]).strip()
-                        ])
+            for wrapper in results:
+                if not wrapper.get("success", False):
+                    continue
                 
-                if normalized_triplets:
-                    dimension_triplets[dim] = normalized_triplets
-                    logger.info(f"Extracted {len(normalized_triplets)} triplets from dimension {dim}")
+                raw_triplets = wrapper.get("result", {}).get("all_triplets", [])
+                
+                for item in raw_triplets:
+                    if len(item) == 3:
+                        head, rel, tail = str(item[0]).strip(), str(item[1]).strip(), str(item[2]).strip()
+                        
+                        if not head or not rel or not tail:
+                            continue
+                            
+                        if "none" in (head.lower(), rel.lower(), tail.lower()):
+                            continue
+                            
+                        valid_dim_triplets.append([head, rel, tail])
+
+            if valid_dim_triplets:
+                dimension_triplets[dim] = valid_dim_triplets
         
         return dimension_triplets
 
@@ -69,19 +64,23 @@ class CrossDimen_Fusion_Agent:
             return "No triplets provided from any dimension."
         
         formatted_text = ""
+        MAX_TRIPLETS_PER_DIM = 50
+        
         for dim, triplets in dimension_triplets.items():
-            formatted_text += f"\n=== {dim.upper()} Dimension ===\n"
+            formatted_text += f"\n=== SOURCE DIMENSION: {dim.upper()} ===\n"
             
             if not triplets:
-                formatted_text += "No triplet information.\n"
+                formatted_text += "(No data provided)\n"
                 continue
             
-            for i, triplet in enumerate(triplets, 1):
-                subject, predicate, obj = triplet
-                formatted_text += f"{i}. [Head Entity: {subject}, Relationship: {predicate}, Tail Entity: {obj}]\n"
+            display_triplets = triplets[:MAX_TRIPLETS_PER_DIM]
             
-            if len(triplets) > 10:
-                formatted_text += f"... and {len(triplets) - 10} more triplets\n"
+            for i, triplet in enumerate(display_triplets, 1):
+                head, rel, tail = triplet
+                formatted_text += f"{i}. ({head}, {rel}, {tail})\n"
+            
+            if len(triplets) > MAX_TRIPLETS_PER_DIM:
+                formatted_text += f"... [Warning: {len(triplets) - MAX_TRIPLETS_PER_DIM} more triplets truncated to save space]\n"
         
         return formatted_text
 
@@ -94,59 +93,59 @@ class CrossDimen_Fusion_Agent:
         json_instruction = """
 Output Format (strict JSON only):
 {
+    "reasoning_trace": "Step-by-step analysis. Explain how you deduplicated entities, resolved conflicts, or refined vague terms.",
     "fused_triplets": [
         ["Head Entity", "Relationship", "Tail Entity"],
         ...
     ],
-    "fusion_summary": "Brief explanation of the fusion/reasoning process"
+    "fusion_summary": "Brief summary of the consolidated medical evidence."
 }
-IMPORTANT: Output ONLY JSON, no additional explanations or text.
+IMPORTANT: Output ONLY valid JSON. No markdown fencing (```json) is required, but if used, ensure strict JSON syntax.
 """
 
         if is_multi_dimension:
-            task_description = "Cross-Dimensional Knowledge Fusion"
-            system_prompt = f"""You are a medical knowledge integration expert. You have received data from {len(dimension_keys)} different dimensions ({dim_list_str}).
-Your goal is to MERGE these sources into a unified, non-redundant knowledge graph representation.
+            task_description = "Cross-Dimensional Knowledge Synthesis"
+            system_prompt = f"""You are a strict Medical Evidence Integrator. You have received knowledge retrieval results from {len(dimension_keys)} dimensions: {dim_list_str}.
+Your goal is to MERGE these fragmented facts into a unified, high-precision knowledge set to answer the specific query.
 
-Your Core Tasks:
-1. **Deduplication**: Merge identical facts even if phrased slightly differently across dimensions.
-2. **Conflict Resolution**: If dimensions contradict, prefer the more specific/clinical source.
-3. **Bridge Connections**: Link concepts from Dimension A with Dimension B to form longer chains (e.g., A->B in dim1, B->C in dim2 => A->B->C).
-4. **Terminology Standardization**: Unify entities to standard medical terms.
+[CORE PRINCIPLES]
+1. **Deduplication**: Merge identical facts (e.g., [A, causes, B] and [A, leads to, B] -> merge into one).
+2. **Conflict Resolution**: If Dimension A and Dimension B contradict, prioritize the source with higher **clinical specificity** or standard textbook definition.
+3. **Relevance Filter**: STRICTLY discard any triplets that are irrelevant to the user's specific question.
+4. **Connectivity**: If Dim A provides X->Y and Dim B provides Y->Z, preserve this chain to show X->Y->Z.
 """
             user_specific_instructions = """
-[FUSION TASK - MULTI SOURCE]
-1. Identify and merge overlapping information across dimensions.
-2. Connect complementary information to build a complete picture.
-3. Eliminate redundancies (e.g., "causes diabetes" vs "can lead to diabetes" -> merge to "causes").
-4. Ensure the output directly answers the query intent.
+[FUSION EXECUTION STEPS]
+1. Analyze the User Query to understand the "Target Unknown".
+2. Filter the Input Triplets: Keep only those that help differentiate options or confirm the diagnosis.
+3. Merge & Standardize: Unify entity names to standard medical terminology (e.g., "stomach pain" -> "Abdominal Pain").
+4. Output the final minimal set of fused triplets.
 """
 
         else:
-            task_description = "Deep Intradimensional Reasoning"
-            system_prompt = f"""You are a medical knowledge reasoning expert. You have received data from a single dimension ({dim_list_str}).
-Since there is only one source, your goal is NOT fusion, but **REASONING and ENHANCEMENT**.
+            task_description = "Single-Source Data Refinement"
+            system_prompt = f"""You are a Medical Data Analyst. You have received raw retrieval data from a single dimension: {dim_list_str}.
+Your goal is to CLEAN, STANDARDIZE, and REFINE these triplets.
 
-Your Core Tasks:
-1. **Inferential Expansion**: Discover *implicit* relationships. (e.g., If A->B and B->C, explicitly generate A->C if medically valid).
-2. **Logic Completion**: Fill in missing logical steps based on medical common sense and the provided context.
-3. **Refinement**: Convert loose or verbose text into precise, high-value [Head, Relation, Tail] triplets.
-4. **Self-Consistency**: Remove any internal contradictions within the extracted data.
+[CORE PRINCIPLES]
+1. **NO HALLUCINATION**: Do NOT invent new triplets that are not supported by the input or standard medical consensus.
+2. **Precision**: Convert vague relationships into precise medical predicates (e.g., change "related to" to "causes" or "is symptom of" if clearly supported).
+3. **Filtering**: Remove noise, redundant entries, or triplets that contain empty/meaningless values (like "None").
+4. **Consistency**: Ensure the triplets are logically consistent with the patient's presentation in the query.
 """
             user_specific_instructions = """
-[REASONING TASK - SINGLE SOURCE]
-1. Focus on discovering hidden connections *within* the provided triplets.
-2. If the triplets imply a conclusion not explicitly stated as a triplet, generate the new triplet.
-3. Make vague relationships precise (e.g., change "related to" to "causes" or "is symptom of" if context supports it).
-4. Do not hallucinate external facts, but deduce logical consequences from the input.
+[REFINEMENT EXECUTION STEPS]
+1. Review the Input Triplets against the User Query.
+2. discard irrelevant noise.
+3. Standardize entities (e.g., capitalize Disease names, unify symptom descriptions).
+4. Return the refined list.
 """
 
-        user_prompt = f"""Please analyze the medical query and the provided knowledge triplets to perform {task_description}.
-
-[ORIGINAL QUERY]
+        user_prompt = f"""
+[USER QUERY]
 {query}
 
-[INPUT TRIPLETS]
+[RAW EVIDENCE DATA]
 {formatted_triplets}
 
 {user_specific_instructions}
@@ -156,103 +155,69 @@ Your Core Tasks:
 
         return {"system": system_prompt, "user": user_prompt}
 
-    '''
-    def _build_fusion_prompt(self, query: str, formatted_triplets: str) -> Dict[str, str]:        
-        system_prompt = """You are a medical knowledge integration expert. Your task is to analyze medical knowledge triplets from different dimensions, discover cross-dimensional relationships, and generate integrated, high-quality medical knowledge triplets.
-
-Your integration capabilities include:
-1. **Deduplication**: Merge triplets that express the same medical fact with different wording
-2. **Relationship Discovery**: Connect medical concepts across different dimensions to form complete medical knowledge chains
-3. **Inferential Expansion**: Deduce implicit medical relationships based on existing triplets
-4. **Contradiction Detection**: Identify and resolve contradictory information across dimensions
-5. **Knowledge Enhancement**: Replace vague expressions with precise medical terminology
-
-Output Requirements:
-1. Output ONLY in JSON format containing two fields:
-   - "fused_triplets": List of fused triplets
-   - "fusion_summary": Brief explanation of the fusion process (max 100 words)
-2. Each triplet must be in [Head Entity, Relationship, Tail Entity] format
-3. Use standard medical terminology to ensure medical accuracy
-4. Fused triplets should be more refined yet more comprehensive than original triplets
-"""
-
-        user_prompt = f"""Please analyze the following medical query and the knowledge triplets from different dimensions, and perform cross-dimensional information fusion:
-
-[ORIGINAL QUERY]
-{query}
-
-[ORIGINAL TRIPLETS FROM EACH DIMENSION]
-{formatted_triplets}
-
-[FUSION TASK]
-1. Analyze triplets from all dimensions to discover conceptual connections
-2. Merge identical or similar triplets to eliminate redundancy
-3. Deduce important implicit medical relationships based on existing triplets
-4. Ensure fused triplets comprehensively support answering the query
-5. Use precise medical terminology, avoiding vague expressions
-
-Please output the fused triplets, which should be more refined, complete, and accurate than the original triplets.
-
-Output Format (strict JSON only):
-{{
-    "fused_triplets": [
-        ["Head Entity1", "Relationship1", "Tail Entity1"],
-        ["Head Entity2", "Relationship2", "Tail Entity2"],
-        ...
-    ],
-    "fusion_summary": "Brief explanation of the fusion process"
-}}
-
-IMPORTANT: Output ONLY JSON, no additional explanations or text.
-"""
-
-        return {"system": system_prompt, "user": user_prompt}
-    '''
-
     
     def _parse_fusion_response(self, response: str) -> Dict[str, Any]:
+        result = {
+            "fused_triplets": [], 
+            "fusion_summary": "Parse failed", 
+            "reasoning_trace": "",
+            "parse_success": False
+        }
+
         try:
             start_idx = response.find('{')
             end_idx = response.rfind('}') + 1
             
-            if start_idx == -1 or end_idx == 0:
-                logger.error("No JSON object found in response")
-                return {
-                    "fused_triplets": [], 
-                    "fusion_summary": "Parse failed",
-                    "parse_success": False
-                }
+            parsed = None
+            if start_idx != -1 and end_idx != 0:
+                json_candidate = response[start_idx:end_idx]
+                try:
+                    parsed = json.loads(json_candidate)
+                except:
+                    try:
+                        import ast
+                        parsed = ast.literal_eval(json_candidate)
+                    except:
+                        pass
             
-            json_str = response[start_idx:end_idx]
-            parsed = json.loads(json_str)
-
+            if parsed:
+                result["fused_triplets"] = parsed.get("fused_triplets", [])
+                result["fusion_summary"] = parsed.get("fusion_summary", "")
+                result["reasoning_trace"] = parsed.get("reasoning_trace", "")
+                result["parse_success"] = True
             
-            fused_triplets = parsed.get("fused_triplets", [])
-            fusion_summary = parsed.get("fusion_summary", "")
-            
+            else:
+                logger.warning(f"Fusion JSON parsing failed, attempting Regex extraction. Raw len: {len(response)}")
+                import re
+                
+                triplet_pattern = r'[\[\(]\s*["\'](.*?)["\']\s*,\s*["\'](.*?)["\']\s*,\s*["\'](.*?)["\'][\]\)]'
+                found_triplets = re.findall(triplet_pattern, response)
+                
+                if found_triplets:
+                    cleaned_triplets = [list(t) for t in found_triplets]
+                    
+                    summary_match = re.search(r'(?i)summary[:\s]*(.*)', response)
+                    
+                    result["fused_triplets"] = cleaned_triplets
+                    result["fusion_summary"] = summary_match.group(1).strip() if summary_match else "Extracted via Regex"
+                    result["reasoning_trace"] = "Extracted via Regex from unstructured response"
+                    result["parse_success"] = True
+                    logger.info(f"Regex recovered {len(cleaned_triplets)} triplets from failed JSON.")
 
             validated_triplets = []
-            for triplet in fused_triplets:
-                if isinstance(triplet, list) and len(triplet) == 3:
-                    validated_triplets.append([
-                        str(triplet[0]).strip(),
-                        str(triplet[1]).strip(),
-                        str(triplet[2]).strip()
-                    ])
+            if result["fused_triplets"] and isinstance(result["fused_triplets"], list):
+                for triplet in result["fused_triplets"]:
+                    if isinstance(triplet, (list, tuple)) and len(triplet) == 3:
+                        head, rel, tail = str(triplet[0]).strip(), str(triplet[1]).strip(), str(triplet[2]).strip()
+                        if head and rel and tail and "none" not in (head.lower(), rel.lower(), tail.lower()):
+                            validated_triplets.append([head, rel, tail])
             
-            return {
-                "fused_triplets": validated_triplets,
-                "fusion_summary": fusion_summary,
-                "parse_success": True
-            }
+            result["fused_triplets"] = validated_triplets
+            return result
             
-        except (json.JSONDecodeError, ValueError) as e:
+        except Exception as e:
             logger.error(f"Failed to parse fusion response: {e}, raw response: {response[:200]}")
-            return {
-                "fused_triplets": [],
-                "fusion_summary": f"Parse failed: {str(e)}",
-                "parse_success": False
-            }
+            return result
 
             
     def fuse_dimension_knowledge(self, query: str, dimension_results: Dict[str, Any]) -> AgentResponse:
@@ -261,7 +226,6 @@ IMPORTANT: Output ONLY JSON, no additional explanations or text.
         try:
             logger.info("Starting cross-dimensional knowledge fusion...")
             
-            # 1. Extract triplets from each dimension
             dimension_triplets = self._extract_and_normalize_triplets(dimension_results)
             
             if not dimension_triplets:
@@ -271,6 +235,7 @@ IMPORTANT: Output ONLY JSON, no additional explanations or text.
                     data={
                         "fused_triplets": [],
                         "fusion_summary": "No triplets available for fusion",
+                        "reasoning_trace": "Skipped due to empty input",
                         "original_dimension_counts": {}
                     },
                     metadata={
@@ -283,37 +248,34 @@ IMPORTANT: Output ONLY JSON, no additional explanations or text.
             total_original = sum(original_counts.values())
             logger.info(f"Extracted {total_original} triplets from {len(dimension_triplets)} dimensions")
             
-
             formatted_triplets = self._format_triplets_for_prompt(dimension_triplets)
             
-
             dimension_keys = list(dimension_triplets.keys())
             prompts = self._build_fusion_prompt(query, formatted_triplets, dimension_keys)
-            
-            # prompts = self._build_fusion_prompt(query, formatted_triplets)
-            
+
             response, api_metadata = self.client.chat_completion([
                 {"role": "system", "content": prompts["system"]},
                 {"role": "user", "content": prompts["user"]}
             ], temperature=self.temperature)
             
-            logger.info(f"Cross-dimension fusion LLM response: {response[:300]}...")
-            
-
             fusion_result = self._parse_fusion_response(response)
             
             processing_time = time.time() - start_time
             
-
             result_data = {
                 "fused_triplets": fusion_result["fused_triplets"],
                 "fusion_summary": fusion_result["fusion_summary"],
+                "reasoning_trace": fusion_result["reasoning_trace"],
                 "original_dimension_triplet_counts": original_counts,
                 "total_original_triplets": total_original,
                 "total_fused_triplets": len(fusion_result["fused_triplets"]),
                 "parse_success": fusion_result["parse_success"]
             }
             
+            if fusion_result["parse_success"]:
+                trace_preview = fusion_result["reasoning_trace"][:100].replace('\n', ' ')
+                logger.info(f"Fusion Reasoning: {trace_preview}...")
+
             logger.info(
                 f"Cross-dimension fusion completed: Original {total_original} → Fused {len(fusion_result['fused_triplets'])} "
                 f"triplets, Time: {processing_time:.2f}s"

@@ -1,9 +1,21 @@
+import sys, os
 import time
 import logging
 import json
 import ast
 from typing import Dict, Any
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+kga_path = "/root/autodl-tmp/KGARevion"
+if kga_path not in sys.path:
+    sys.path.append(kga_path)
+    print(f"Added {kga_path} to sys.path")
+
+try:
+    from KGARevion_Call import preload_kga_model
+except ImportError as e:
+    print(f"❌ Critical Error: Could not import KGARevion_Call from {kga_path}. Check file existence.")
+    raise e
 
 # from core import DeepSeekClient
 from core import LocalModelClient
@@ -29,7 +41,6 @@ class MedicalQACoordinator:
         self.deepseek_client = DeepSeekClient()
         self.max_workers = max_workers
         
-        # 初始化所有代理
         self._initialize_agents()
     """
     
@@ -39,6 +50,12 @@ class MedicalQACoordinator:
 
         self.local_client = LocalModelClient()
         self.max_workers = max_workers
+
+        logger.info("⚡ [Coordinator] Preloading Triplets Extraction Model (KGARevion)...")
+        if preload_kga_model():
+            logger.info("✅ KGARevion Model Preloaded Successfully.")
+        else:
+            logger.error("❌ KGARevion Model Preload Failed! OOM risk is high.")
 
         self._initialize_agents()
 
@@ -216,7 +233,7 @@ class MedicalQACoordinator:
             logger.info(f"🔍 开始处理选择题: {question[:100]}...")
             logger.info(f"📝 选项数量: {len(options)}")
 
-            # Step 1: 维度选择
+            # Step 1
             logger.info("🧭 第一步: 动态维度选择...")
             navigation_result = self.navigation_agent.select_dimensions(
                 question, options
@@ -240,7 +257,7 @@ class MedicalQACoordinator:
 
             logger.info(f"✅ 维度选择完成: {selected_dimensions}")
 
-            # Step 2: 各维度并行生成三元组
+            # Step 2
             logger.info("🔄 第二步: 并行处理选中的维度...")
             dimension_results: Dict[str, Any] = {}
 
@@ -271,7 +288,7 @@ class MedicalQACoordinator:
                             "error": str(e)
                         }]
 
-            # Step 3: 跨维度知识融合
+            # Step 3
             logger.info("🔗 Step 3: Cross-dimension knowledge fusion...")
 
             if dimension_results:
@@ -284,6 +301,7 @@ class MedicalQACoordinator:
                     fusion_data = {
                         "fused_triplets": [],
                         "fusion_summary": f"Fusion failed: {fusion_result.error}",
+                        "reasoning_trace": "",
                         "fusion_success": False
                     }
                 else:
@@ -296,6 +314,7 @@ class MedicalQACoordinator:
                 fusion_data = {
                     "fused_triplets": [],
                     "fusion_summary": f"Fusion failed: {fusion_result.error}",
+                    "reasoning_trace": "",
                     "fusion_success": False
                 }
                 

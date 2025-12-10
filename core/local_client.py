@@ -36,7 +36,9 @@ class LocalModelClient(BaseLLMClient):
         max_tries=SYSTEM_CONFIG.MAX_RETRIES,
         max_time=SYSTEM_CONFIG.REQUEST_TIMEOUT
     )
+    
     def chat_completion(self, messages: List[Dict], temperature: float = None, max_tokens: int = None) -> Tuple[str, Dict[str, Any]]:
+        
         if temperature is None:
             temperature = LOCAL_MODEL_CONFIG.TEMPERATURE
         if max_tokens is None:
