@@ -1,4 +1,4 @@
-# /coordination/coordinator.py
+# coordination/coordinator.py
 import sys, os
 import time
 import logging
