@@ -1,4 +1,3 @@
-# coordination/coordinator.py
 import sys, os
 import time
 import logging
@@ -289,6 +288,7 @@ class MedicalQACoordinator:
                             "error": str(e)
                         }]
 
+            
             # Step 3
             logger.info("🔗 Step 3: Cross-dimension knowledge fusion...")
 
@@ -318,6 +318,15 @@ class MedicalQACoordinator:
                     "reasoning_trace": "",
                     "fusion_success": False
                 }
+            
+
+            '''
+            fusion_data = {
+                "fused_triplets": [],
+                "fusion_summary": f"for ablation",
+                "reasoning_trace": "",
+                "fusion_success": False
+            }'''
                 
 
             # Step 4
