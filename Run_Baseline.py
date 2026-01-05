@@ -1,4 +1,4 @@
-# Run_Baseline_AllDatasets.py
+# Run_Baseline.py
 import time
 from tqdm import tqdm
 import json
@@ -52,14 +52,10 @@ def evaluate_dataset(dataset_name):
     else:
         ds = QADataset(dataset_name)
 
-    n = min(53, len(ds))
+    n = len(ds)
     correct_count = 0
 
     for idx, d in tqdm(enumerate(ds), total=n, desc=f"Evaluating {dataset_name}"):
-
-        if idx >= n:
-            break
-
         
         Text = d.get('text', '')
         Answer = d.get('answer', '')
@@ -94,10 +90,10 @@ def evaluate_dataset(dataset_name):
 
             if predicted_answer == Answer:
                 correct_count += 1
-                #print(f"✓ Question {idx + 1}/{n} - Correct! ({predicted_answer})")
+                print(f"✓ Question {idx + 1}/{n} - Correct! ({predicted_answer})")
             else:
                 pass
-                #print(f"✗ Question {idx + 1}/{n} - Wrong! (Predicted: {predicted_answer}, Answer: {Answer})")
+                print(f"✗ Question {idx + 1}/{n} - Wrong! (Predicted: {predicted_answer}, Answer: {Answer})")
 
         except Exception as e:
             print(f"✗ Question {idx + 1}/{n} - Processing failure: {e}")
