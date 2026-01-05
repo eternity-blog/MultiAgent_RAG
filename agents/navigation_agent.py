@@ -8,22 +8,11 @@ from typing import Dict, List, Any
 from core import LocalModelClient, AgentResponse, ErrorSeverity
 from config import AGENT_CONFIG
 
+
 logger = logging.getLogger("NavigationAgent")
 
 
 class NavigationAgent:
-    """
-    def __init__(self, deepseek_client: DeepSeekClient):
-        self.client = deepseek_client
-        self.agent_name = "NavigationAgent"
-        self.temperature = AGENT_CONFIG.NAVIGATION_AGENT_TEMP
-        self.available_dimensions = ["disease", "symptom", "examination", "treatment", "mechanism"]
-        
-        self.dimension_mapping = {
-            '1': 'disease', '2': 'symptom', '3': 'examination', '4': 'treatment', '5': 'mechanism',
-            'DISEASE': 'disease', 'SYMPTOM': 'symptom', 'EXAMINATION': 'examination', 'TREATMENT': 'treatment', 'MECHANISM': 'mechanism'
-        }
-    """
     
     def __init__(self, llm_client: LocalModelClient):
         self.client = llm_client
@@ -41,46 +30,44 @@ class NavigationAgent:
         start_time = time.time()
         
         try:
-            system_prompt = """You are a medical query analysis specialist. Your task is to analyze medical multiple-choice questions and select the most relevant dimensions for comprehensive analysis.
+            system_prompt = """You are a medical reasoning router. Your task is to analyze a medical question and route it to the most relevant knowledge dimensions.
 
-AVAILABLE DIMENSIONS:
-1. disease: Questions focused on diagnosis, disease identification, etiology, prognosis, or risk factors.
-2. symptom: Questions focused on clinical manifestations, patient complaints, signs, and presentation features.
-3. examination: Questions focused on diagnostic investigations including laboratory tests, imaging, pathology, physical examination findings, and diagnostic criteria.
-4. treatment: Questions focused on therapeutic decisions, medications, procedures, surgeries, or clinical management steps.
-5. mechanism: Questions focused on biological, pathological, physiological, or pharmacological mechanisms, including mechanism of action (MOA), pathophysiology, metabolic pathways, enzyme regulation, or causal explanations.
+### 1. ALLOWED OUTPUT KEYS (SELECT FROM THIS LIST ONLY)
+You must map the question's intent to one of these 5 specific keys. Do NOT create new keys.
 
-IMPORTANT:
-- You MUST return dimension names in LOWERCASE only: "disease", "symptom", "examination", "treatment", "mechanism"
-- Choose 1–3 dimensions that best match the primary logic needed to answer the question.
+1. "disease"
+   - Select this for: Questions focused on diagnosis, disease identification, etiology, prognosis, or risk factors.
+2. "symptom"
+   - Select this for: Questions focused on clinical manifestations, patient complaints, signs, and presentation features.
+3. "examination"
+   - Select this for: Questions focused on diagnostic investigations including laboratory tests, imaging, pathology, physical examination findings, and diagnostic criteria.
+4. "treatment"
+   - Select this for: Questions focused on therapeutic decisions, medications, procedures, surgeries, or clinical management steps.
+5. "mechanism"
+   - Select this for: Questions focused on biological, pathological, physiological, or pharmacological mechanisms, including mechanism of action (MOA), pathophysiology, metabolic pathways, enzyme regulation, or causal explanations.
+
+### 2. STRICT CONSTRAINTS
+- The JSON field "selected_dimensions" must ONLY contain strings from the list above: ["disease", "symptom", "examination", "treatment", "mechanism"].
+- **NEVER** output sub-categories like "risk factors", "diagnosis", or "drugs" as keys. Map them to their parent dimension.
+- Example: If the question asks about "risk factors", you MUST output "disease".
 """
 
             user_prompt = f"""
-[ORIGINAL MULTIPLE-CHOICE QUESTION]
-{query}
+### INPUT
+Question: {query}
+Options:
+{chr(10).join([f"- {value}" for key, value in options.items()])}
 
-[AVAILABLE OPTIONS]
-{chr(10).join([f"{key}. {value}" for key, value in options.items()])}
+### INSTRUCTIONS
+1. Analyze the medical intent.
+2. Select 1 to 3 dimensions from the ALLOWED keys.
+3. Output VALID JSON.
 
-[ANALYSIS REQUIREMENTS]
-Analyze the question and select the most relevant dimensions based on the core medical knowledge required to answer it. Consider:
-- Whether the question focuses on identifying a disease
-- Whether clinical symptoms or signs are central to the question
-- Whether diagnostic tests, imaging, labs, pathology, or other examinations are involved
-- Whether therapeutic decisions, medications, procedures, or management steps are relevant
-- Whether the question is asking about underlying biological, physiological, pathological, or pharmacological mechanisms
-
-[OUTPUT REQUIREMENTS]
-Provide output in strict JSON format ONLY with selected dimensions:
-
+### OUTPUT FORMAT
 {{
-    "selected_dimensions": ["disease", "symptom", "examination"]
+    "reasoning": "Brief explanation mapping the question intent to the dimension.",
+    "selected_dimensions": ["treatment", "disease"]
 }}
-
-CRITICAL RULES:
-- Output only lowercase dimension names from: disease, symptom, examination, treatment, mechanism
-- Select 1–3 dimensions
-- Output ONLY the JSON object, with no additional text
 """
 
             response, api_metadata = self.client.chat_completion([
@@ -121,7 +108,7 @@ CRITICAL RULES:
                     normalized_dims = ["disease"]  # 默认选择一个核心维度
 
                 
-                normalized_dims = list(dict.fromkeys(normalized_dims))[:3]  # 最多3个维度
+                normalized_dims = list(dict.fromkeys(normalized_dims))[:3]
                 
 
                 valid_dims = [dim for dim in normalized_dims if dim in self.available_dimensions]
@@ -135,7 +122,8 @@ CRITICAL RULES:
                 
 
                 result_data = {
-                    "selected_dimensions": valid_dims
+                    "selected_dimensions": valid_dims,
+                    "reasoning": parsed_data.get("reasoning", "No reasoning provided") # 保存推理过程供调试
                 }
                 
                 processing_time = time.time() - start_time
@@ -148,7 +136,8 @@ CRITICAL RULES:
                         "agent": self.agent_name,
                         "query": query,
                         "processing_time": processing_time,
-                        "api_metadata": api_metadata
+                        "api_metadata": api_metadata,
+                        "reasoning_trace": result_data["reasoning"]
                     },
                     processing_time=processing_time
                 )
@@ -158,11 +147,11 @@ CRITICAL RULES:
                 logger.error(f"JSON解析失败: {str(e)}, 原始响应: {response[:200]}...")
 
                 fallback_data = {
-                    "selected_dimensions": self.available_dimensions
+                    "selected_dimensions": self.available_dimensions 
                 }
                 
                 return AgentResponse(
-                    success=True,
+                    success=True, # 标记为 True 以允许流程继续，但在 metadata 中记录 fallback
                     data=fallback_data,
                     metadata={
                         "agent": self.agent_name,
