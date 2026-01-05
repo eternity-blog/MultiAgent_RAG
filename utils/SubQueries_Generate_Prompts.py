@@ -1,83 +1,97 @@
 # /utils/SubQueries_Generate_Prompts.py
 
 # ==============================================================================
-# 通用格式约束 (只保留格式要求)
-# ==============================================================================
-COMMON_STYLE = """
-Output Rules:
-1. Return a plain text list.
-2. One query per line.
-3. Start each query with a hyphen "- ".
-4. Do NOT use JSON.
-"""
-
-# ==============================================================================
 # 1. Disease Dimension
 # ==============================================================================
-DISEASE_PROMPT = f"""
-Focus on: **Diagnosis, Disease Identification, Etiology, Prognosis, or Risk Factors**.
+DISEASE_PROMPT = """
+**GOAL**: Generate search queries to confirm a diagnosis, identify the disease based on clues, or distinguish between similar conditions.
 
-Examples:
-- Diagnostic criteria for [Option X]
-- Etiology of [Patient's Condition]
-- Risk factors for [Option X]
-- Differential diagnosis between [Option A] and [Option B]
+**FOCUS AREAS**:
+- **Diagnostic Criteria**: Gold standard tests or criteria (e.g., DSM-5, Duke criteria).
+- **Differential Diagnosis**: Key features that rule IN one option and rule OUT others.
+- **Etiology**: The specific cause (viral, bacterial, autoimmune, genetic) of the condition.
+- **Risk Factors**: Patient demographics or history that strongly suggest a specific disease.
 
-{COMMON_STYLE}
+**EXAMPLES**:
+- Gold standard diagnostic criteria for [Option X]
+- Key distinguishing clinical features between [Option A] and [Option B]
+- Most common etiology of [Patient's Presentation] in [Patient's Age Group]
+- Is [Risk Factor from Question] a strong predictor for [Option X]?
 """
 
 # ==============================================================================
 # 2. Symptom Dimension
 # ==============================================================================
-SYMPTOM_PROMPT = f"""
-Focus on: **Clinical Manifestations, Patient Complaints, Signs, and Presentation Features**.
+SYMPTOM_PROMPT = """
+**GOAL**: Generate search queries to link specific clinical signs/symptoms to the correct medical condition.
 
-Examples:
-- Clinical manifestations of [Option X]
-- Does [Option X] cause [Specific Symptom]?
-- Typical presentation of [Option X]
+**FOCUS AREAS**:
+- **Pathognomonic Signs**: Symptoms that are highly specific to a single disease.
+- **Typical vs. Atypical Presentation**: Does the patient's presentation match the textbook description of the option?
+- **Symptom Clusters**: Do the concurrent symptoms (Syndrome) point to a specific option?
+- **Complications**: Is the symptom a known complication of [Option X]?
 
-{COMMON_STYLE}
+**EXAMPLES**:
+- Is [Specific Symptom] a pathognomonic sign of [Option X]?
+- Typical clinical presentation triad of [Option X]
+- Differential diagnosis for patient presenting with [Symptom A] and [Symptom B]
+- Can [Option X] cause [Specific Symptom described in question]?
 """
 
 # ==============================================================================
 # 3. Examination Dimension
 # ==============================================================================
-EXAMINATION_PROMPT = f"""
-Focus on: **Diagnostic Investigations (Labs, Imaging, Pathology, Physical Exam Findings)**.
+EXAMINATION_PROMPT = """
+**GOAL**: Generate search queries to interpret specific diagnostic findings (Labs, Imaging, Biopsy).
 
-Examples:
-- Laboratory findings in [Option X]
-- Radiographic features of [Option X]
-- Physical examination signs of [Option X]
+**FOCUS AREAS**:
+- **Interpretation**: What does an elevated/decreased level of X indicate?
+- **Imaging Signatures**: Specific signs on CT/MRI/X-ray (e.g., "Ground-glass opacity").
+- **Histopathology**: Key biopsy findings that confirm a diagnosis.
+- **Physical Exam Signs**: Significance of specific maneuvers (e.g., Murphy's sign).
 
-{COMMON_STYLE}
+**EXAMPLES**:
+- Clinical significance of elevated [Lab Value] in the context of [Symptom]
+- Characteristic CT imaging findings of [Option X]
+- Histopathological features distinguishing [Option A] from [Option B]
+- What does a positive [Physical Exam Sign] indicate?
 """
 
 # ==============================================================================
 # 4. Treatment Dimension
 # ==============================================================================
-TREATMENT_PROMPT = f"""
-Focus on: **Therapeutic Decisions, Medications, Procedures, Surgeries, or Management**.
+TREATMENT_PROMPT = """
+**GOAL**: Generate search queries to verify clinical management steps, drug choices, and standard protocols.
 
-Examples:
-- First-line treatment for [Suspected Disease]
-- Contraindications of [Option X]
-- Adverse effects of [Option X]
+**FOCUS AREAS**:
+- **Clinical Guidelines**: First-line, Second-line, and Gold Standard treatments.
+- **Maintenance & Duration**: Long-term management protocols (Start, Stop, or Continue?).
+- **Contraindications**: When strictly NOT to use a drug.
+- **Adverse Effects vs. Interactions**: Distinguishing side effects from drug-drug interactions.
 
-{COMMON_STYLE}
+**EXAMPLES**:
+- Current clinical guidelines for the treatment of [Disease X]
+- Is long-term maintenance therapy with [Medication A] recommended for [Condition B]?
+- Contraindications for prescribing [Medication A] in patients with [Comorbidity C]
+- Management of [Medication A] induced toxicity
+- First-line antibiotic of choice for [Infection Y]
 """
 
 # ==============================================================================
 # 5. Mechanism Dimension
 # ==============================================================================
-MECHANISM_PROMPT = f"""
-Focus on: **Biological, Pathological, Physiological, or Pharmacological Mechanisms**.
+MECHANISM_PROMPT = """
+**GOAL**: Generate search queries to explain the biological, physiological, or pharmacological basis of the scenario.
 
-Examples:
-- Mechanism of action of [Option X]
-- Pathophysiology of [Option X]
-- Biochemical pathway of [Option X]
+**FOCUS AREAS**:
+- **Mechanism of Action (MOA)**: How a drug works at the receptor/molecular level.
+- **Pathophysiology**: The biological process causing the symptoms.
+- **Metabolism & Pharmacokinetics**: CYP interactions, excretion pathways.
+- **Genetic/Molecular Basis**: Underlying mutations or pathways.
 
-{COMMON_STYLE}
+**EXAMPLES**:
+- Mechanism of action of [Medication X] on [Target Receptor]
+- Pathophysiological mechanism causing [Symptom] in [Disease X]
+- Interaction mechanism between [Drug A] and [Drug B]
+- Physiological basis for [Clinical Finding] in [Disease Y]
 """
