@@ -44,27 +44,27 @@ from typing import Dict, Any
 @dataclass
 class LocalModelConfig:
     # Ollama 配置
-    API_URL: str = "http://localhost:11434/v1"  # Ollama的OpenAI兼容端点
-    MODEL: str = "qwen3:8b"  # Ollama中的模型名称
-    API_KEY: str = "ollama"  # Ollama不需要真实的API密钥，但需要非空值
+    API_URL: str = "http://localhost:11434/v1"
+    MODEL: str = "llama2:13b"
+    API_KEY: str = "ollama"
     MAX_TOKENS: int = 2048
-    TEMPERATURE: float = 0.1 # 推理模型温度需要更低
+    TEMPERATURE: float = 0.1
 
 @dataclass
 class SystemConfig:
     MAX_RETRIEVAL: int = 3
     MAX_WORKERS: int = 5
     MAX_RETRIES: int = 3
-    REQUEST_TIMEOUT: int = 180  # 本地模型可能需要更长的超时时间
+    REQUEST_TIMEOUT: int = 180
 
 @dataclass
 class AgentConfig:
     NAVIGATION_AGENT_TEMP: float = 0.1
-    DISEASE_AGENT_TEMP: float = 0.2
-    SYMPTOM_AGENT_TEMP: float = 0.2
-    EXAMINATION_AGENT_TEMP: float = 0.2
-    TREATMENT_AGENT_TEMP: float = 0.2
-    MECHANISM_AGENT_TEMP: float = 0.2
+    DISEASE_AGENT_TEMP: float = 0.1
+    SYMPTOM_AGENT_TEMP: float = 0.1
+    EXAMINATION_AGENT_TEMP: float = 0.1
+    TREATMENT_AGENT_TEMP: float = 0.1
+    MECHANISM_AGENT_TEMP: float = 0.1
     CROSS_DIMEN_FUSION_TEMP: float = 0.25
 
 
