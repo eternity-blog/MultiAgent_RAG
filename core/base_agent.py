@@ -31,38 +31,38 @@ class BaseMedicalAgent:
 
     
     def _generate_sub_queries(self, original_query: str, options: Dict[str, str], temperature: float) -> List[str]:
-        
-        # 1. 获取特定维度的定义和示例 (从精简后的文件中)
-        dimension_instruction = DIMENSION_PROMPTS.get(
+        medical_strategy = DIMENSION_PROMPTS.get(
             self.category,
             "Focus on generating relevant medical queries."
         )
 
         options_text = "\n".join([f"{key}. {value}" for key, value in options.items()])
 
-        # [修改点 1] System Prompt: 极简，只定义角色
-        system_prompt = "You are a medical research assistant."
+        output_format_instruction = """
+[STRICT OUTPUT FORMAT]
+1. Output ONLY a plain text list of 1-3 queries.
+2. Start each query with a hyphen "- ".
+3. Queries must be specific, factual, and concise.
+4. Do NOT include intro/outro text.
+5. Do NOT use markdown code blocks.
+"""
 
-        # [修改点 2] User Prompt: 包含核心 GOAL 指令
-        # 结构：任务目标 -> 上下文 -> 维度聚焦 -> 格式要求
+        system_prompt = (
+            "You are a Clinical Verification Engine. "
+            "Your task is to convert a complex medical question into specific, factual search queries "
+            "to verify the validity of the provided options."
+        )
+
         user_prompt = f"""
-[TASK]
-Generate 1-3 specific search queries to help verify if the [Options] are the correct answer to the [Question].
-The queries must link the clinical clues in the question to the provided options.
-
-[CONTEXT]
+[CLINICAL CONTEXT]
 Question: {original_query}
 Options:
 {options_text}
 
-[DIMENSION REQUIREMENT]
-{dimension_instruction}
+[SEARCH STRATEGY]
+{medical_strategy}
 
-[STRICT FORMAT]
-- Output ONLY the queries.
-- Start each line with a hyphen "- ".
-- NO intro/outro text.
-- NO JSON.
+{output_format_instruction}
 """
 
         try:
@@ -71,8 +71,6 @@ Options:
                 {"role": "user", "content": user_prompt}
             ], temperature=temperature)
 
-            # --- 解析逻辑 (保持按行读取的逻辑不变) ---
-            
             queries = []
             cleaned_response = response.replace("```json", "").replace("```text", "").replace("```", "")
             lines = cleaned_response.strip().split('\n')
@@ -82,11 +80,9 @@ Options:
                 if not line:
                     continue
                 
-                # 移除行首符号 (- * 1. 等)
                 clean_line = re.sub(r'^[\-\*\•\d\.\)]+\s*', '', line).strip()
                 clean_line = clean_line.strip('"').strip("'")
                 
-                # 简单过滤
                 if len(clean_line) > 5 and clean_line not in ['[', ']', '{', '}']:
                     queries.append(clean_line)
             
