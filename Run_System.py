@@ -87,7 +87,7 @@ def save_result_to_json(question_data, result, correct_answer, correct_answer_co
         output_data["pipeline_result"]["error_severity"] = result.get("error_severity", "unknown")
 
     
-    output_dir = "pipeline_results2"
+    output_dir = "test_results3"
     os.makedirs(output_dir, exist_ok=True)
     
     if question_index is not None:
@@ -104,7 +104,7 @@ def save_result_to_json(question_data, result, correct_answer, correct_answer_co
 
 
 def export_batch_summary(dataset_name: str, results_list: list):
-    output_dir = "results_MedDDx-Basic_llama2:13b"
+    output_dir = "results_pubmedqa_llama2:13b"
     os.makedirs(output_dir, exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -143,15 +143,11 @@ def main():
     ds = QADataset(datasets_testing)
     #ds = MedDDxLoader(datasets_testing)
     
-    n = min(5, len(ds))
+    n = len(ds)
     accurate_count = 0
     batch_results = []
 
     for idx, d in tqdm(enumerate(ds),  total=n, desc=f'Evaluating data'):
-
-        if idx >= n:
-            break
-
         
         if 'text' in d and 'answer' in d:
             Text = d['text']
